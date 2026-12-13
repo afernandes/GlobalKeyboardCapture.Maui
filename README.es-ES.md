@@ -11,7 +11,7 @@ Captura de teclado físico en toda la aplicación para .NET MAUI, con atajos tip
 
 > Los manejadores normales reciben teclas mientras una ventana de la aplicación está activa. `IGlobalHotkeyService` es una función independiente, exclusiva de Windows, que puede activarse cuando otra aplicación tiene el foco.
 
-Guías y referencia de la API: [documentación del proyecto](https://afernandes.github.io/GlobalKeyboardCapture.Maui/). Este README describe la línea 2.x. La [versión en inglés](README.md) contiene ejemplos completos de las funciones avanzadas.
+Guías y referencia de la API: [documentación del proyecto](https://afernandes.github.io/GlobalKeyboardCapture.Maui/). [NuGet 2.0.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.0.0) · [Notas de la versión](https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.0.0) · [Wiki en portugués](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki). La [versión en inglés](README.md) contiene ejemplos completos de las funciones avanzadas.
 
 ## Versiones y plataformas
 
@@ -41,7 +41,7 @@ Versiones mínimas de 2.x: Android 5.0 (API 21), Windows 10 compilación 17763, 
 ## Instalación y configuración
 
 ```bash
-dotnet add package GlobalKeyboardCapture.Maui
+dotnet add package GlobalKeyboardCapture.Maui --version 2.0.0
 ```
 
 Las dos llamadas son necesarias: una conecta los eventos nativos del ciclo de vida y la otra registra los servicios.
@@ -152,17 +152,29 @@ La API de cadenas no distingue mayúsculas ni el orden de los modificadores. Inc
 
 Para atajos globales del sistema, obtenga `IGlobalHotkeyService` y compruebe `IsSupported` e `IsAttached` antes de registrar. Solo Windows ofrece esta función. Una combinación ocupada por otro proceso provoca `InvalidOperationException`, con el error nativo como excepción interna. Libere el token o llame a `ClearHotkeys()` al terminar.
 
+## Comandos, concurrencia y foco
+
+Use `RegisterCommand("F2", viewModel.SearchCommand)` para vincular un `ICommand`. Si CanExecute devuelve false, la tecla pasa al siguiente manejador por defecto.
+
+Para una operación que acepta CancellationToken y devuelve Task, use `RegisterHotkeyAsync("F5", viewModel.RefreshAsync, KeyboardConcurrencyPolicy.KeepLatest)`. Las políticas disponibles son IgnoreWhileRunning, KeepLatest, Queue, CancelPrevious y Parallel. Observe `Execution.Failed` y libere los registros al salir.
+
+`KeyboardPageScope` sigue la visibilidad de la página. Use `IgnoreWhileFocused` para excluir controles concretos. En Windows y Android, `isolateWindow: true` limita el ámbito a una ventana ya conectada. Apple comparte la entrada entre ventanas.
+
 ## Lectores, suspensión y dispositivos
 
 Configure `BarcodeScannerProfile` al registrar los servicios: `BarcodeHandler` copia los perfiles durante su construcción. Puede especificar `Prefix`, `Suffix`, `RequirePrefix`, `RequireSuffix`, `StripPrefix`, `StripSuffix`, `TerminatorKeys`, `TerminatorCharacters` y `DeviceId`, además de los límites de longitud y tiempo.
 
-`ScanCompleted` entrega los valores decodificado y original, perfil, duración, cantidad de caracteres, terminador y dispositivo. `BarcodeScanned` conserva el evento compatible que entrega solo el valor. Una entrada sin terminador se reinicia al alcanzar `MaxLength`.
+`ScanCompleted` entrega los valores decodificado y original, perfil, duración, cantidad de caracteres, terminador y dispositivo. `BarcodeScanned` conserva el evento compatible que entrega solo el valor. Si se supera MaxLength, se descarta el resto de la lectura hasta el terminador, el vencimiento o el reinicio. Use `StartCharacter` y `EndDelimiter` para delimitar tramas, o `FixedLength` para finalizar por longitud. `ScanRejected` informa el motivo sin exponer el contenido.
+
+En Android, `IKeyboardDeviceService` permite observar conexiones y desconexiones. Consulte `IsSupported` antes de leer `Devices`. Los búferes separan ventana, dispositivo y conexión.
 
 Use `keyboard.SuspendCapture()` mientras un control de texto necesita la entrada normal y libere el token al perder el foco. La captura se reanuda al liberar todos los tokens activos. `ResumeCapture()` elimina todas las suspensiones; reserve esa operación para recuperación explícita.
 
 `KeyboardDeviceFilter` filtra registros y ámbitos mediante condiciones AND. Los criterios de dispositivo rechazan eventos cuando la plataforma no identifica su origen. Un filtro que solo indica la plataforma no requiere `KeyboardDeviceInfo`.
 
 ## Diagnósticos, métricas y secuencias
+
+Los diagnósticos ocultan el contenido por defecto. Active `IncludeSensitiveDiagnosticData` solo con consentimiento y datos de prueba.
 
 - Active `EnableDiagnostics` durante una investigación y suscríbase a `DiagnosticEvent`. Los metadatos dependen de la plataforma; Apple presenta el teclado físico combinado, sin identificar cada dispositivo.
 - Active `EnableMetrics` cuando un `MeterListener` u OpenTelemetry consuma el medidor `GlobalKeyboardCapture.Maui`. Las métricas están desactivadas de forma predeterminada.

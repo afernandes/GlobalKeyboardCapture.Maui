@@ -11,15 +11,15 @@ Application-wide physical-keyboard capture for .NET MAUI, with typed hotkeys, ke
 
 > **Application-wide is not OS-global.** Normal handlers capture keys while one of the application's windows is active. `IGlobalHotkeyService` is a separate Windows-only feature that can activate while another application has focus.
 
-Guides and generated API reference: [project documentation](https://afernandes.github.io/GlobalKeyboardCapture.Maui/).
+[NuGet 2.0.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.0.0) · [Release notes](https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.0.0) · [API reference](https://afernandes.github.io/GlobalKeyboardCapture.Maui/) · [Wiki em português](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki)
 
-See [stabilization and migration contracts](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/docs/audit-stabilization.md) for native text,
-independent scanner sessions, location-aware bindings, bounded async execution,
-safe diagnostics and opt-in recording/replay. Progress and external validation gates
-are tracked in [ROADMAP.md](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/ROADMAP.md).
-
-See [page capture, async commands and scanner protocols](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/docs/capture-workflows.md)
-for the current source APIs and platform limitations.
+| Goal | Start here |
+|---|---|
+| Install the package and enable capture | [Setup](#installation) and [page example](#register-handlers-safely) |
+| Bind a view model or avoid duplicate refreshes | [Commands and async hotkeys](#commands-and-async-hotkeys) |
+| Read a scanner alongside a keyboard | [Framing](#scanner-profiles) and [device routing](#route-input-by-device) |
+| Keep shortcuts out of editors and other windows | [Page focus and windows](#page-focus-and-windows) |
+| Upgrade an existing app | [Migration from 1.x](#migrating-from-1x-to-2x) |
 
 ## Supported versions and platforms
 
@@ -51,7 +51,7 @@ Minimum platform versions for 2.x are Android 5.0 (API 21), Windows 10 build 177
 Version 2.0.0 targets .NET MAUI 10. For migration from 1.x, review the [breaking changes](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/CHANGELOG.md).
 
 ```bash
-dotnet add package GlobalKeyboardCapture.Maui
+dotnet add package GlobalKeyboardCapture.Maui --version 2.0.0
 ```
 
 ## Configure MAUI
@@ -184,6 +184,28 @@ The string API remains available and is case/order insensitive. Aliases include 
 
 Use `KeyBinding` to distinguish physical locations, for example `new KeyBinding(KeyGesture.Parse("Ctrl+Enter"), KeyLocation.Numpad)`. Location-specific hotkeys take precedence over a generic registration of the same gesture. `TryRegisterHotkey` rejects overlaps without replacing an existing binding. See [hotkeys and conflict detection](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/docs/hotkeys.md).
 
+## Commands and async hotkeys
+
+Use the same `HotkeyHandler` instance registered with your scope. In this example `SearchCommand` implements `ICommand` and `RefreshAsync` accepts a `CancellationToken` and returns a `Task`. Keep the registration tokens while the page is active and dispose them on exit.
+
+```csharp
+using GlobalKeyboardCapture.Maui.Core.Execution;
+
+var searchToken = hotkeys.RegisterCommand("F2", viewModel.SearchCommand);
+var refreshToken = hotkeys.RegisterHotkeyAsync(
+    "F5", viewModel.RefreshAsync, KeyboardConcurrencyPolicy.KeepLatest);
+```
+
+A disabled command lets the key pass through unless you specify `consumeWhenDisabled: true`. Keep `CanExecute` fast because the first check runs on the input thread. Subscribe to `hotkeys.Execution.Failed` to observe errors.
+
+| Policy | While a call is running |
+|---|---|
+| `IgnoreWhileRunning` (default) | Ignore repeated requests. |
+| `KeepLatest` | Retain one pending request. |
+| `Queue` | Run requests in order. The default limit is 32 pending calls. Overflow raises a failure notification. |
+| `CancelPrevious` | Request cancellation and start immediately. Calls may overlap. |
+| `Parallel` | Allow concurrent calls. |
+
 ## Windows OS-global hotkeys
 
 Resolve `IGlobalHotkeyService` and check capability before registration. Other platforms provide a discoverable unsupported implementation instead of failing dependency injection.
@@ -237,6 +259,38 @@ options.BarcodeProfiles.Add(profile);
 
 Prefixes and suffixes above are literal text, not names for control characters. Lengths use UTF-16 units (`string.Length`). Overflow discards the rest of the frame until a terminator, timeout or reset; it must not turn a truncated suffix into a valid scan. Buffers are independent per profile, platform, window, device ID and connection, with at most 64 device sessions per handler. Unknown device IDs share a session per platform and window. See [scanner framing and limitations](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/docs/scanner.md).
 
+### Framed and fixed-length scans
+
+For a reader that emits STX followed by a payload and CRLF, add this profile inside the existing `AddKeyboardHandling` callback.
+
+```csharp
+options.BarcodeProfiles.Add(new BarcodeScannerProfile("Warehouse")
+{
+    StartCharacter = '\u0002',
+    EndDelimiter = "\r\n",
+    MinLength = 3,
+    MaxLength = 128
+});
+```
+
+`EndDelimiter` replaces key and character terminators. For ETX use `"\u0003"`. The device must emit the control characters as text. For fixed-length labels, set `FixedLength` instead of `EndDelimiter` and clear `TerminatorKeys` if Enter should not end the frame. Length checks do not validate checksums.
+
+`ScanRejected` reports a reason, profile and window without the payload. Timeouts are detected when input resumes or sessions are reclaimed. One profile may reject input that another accepts.
+
+## Page focus and windows
+
+Create a `KeyboardPageScope` on the UI thread before the first appearance of a page or while it is active. Store it until the page is permanently closed.
+
+```csharp
+var scope = new KeyboardPageScope(keyboard, page, "Checkout");
+scope.IgnoreWhileFocused(searchEntry);
+scope.RegisterHandler(hotkeys);
+```
+
+The scope follows page visibility. Call `scope.Dispose()` when finished. To filter an attached Windows or Android window, pass `isolateWindow: true` and recreate the scope if its native window changes. Apple keyboard events are application-wide.
+
+On Windows and Android, `options.FocusPolicy` supports `Always` (default), `IgnoreTextInput` and `IgnorePasswordInput`. Unknown focus passes through. For sensitive fields, explicitly suspend capture and disable content diagnostics. Windows OS-global hotkeys are independent.
+
 ## Suspend capture around text input
 
 Suspension tokens are nest-safe: capture resumes only after every active token is disposed.
@@ -280,6 +334,8 @@ Normalized events expose platform, event type, physical location, native key/sca
 Set `IncludeSensitiveDiagnosticData = true` only with explicit consent in a controlled session. This is diagnostic redaction, not redaction of events delivered to handlers. Never collect passwords or payment data. Inject `IKeyboardCaptureStateProvider` for `CaptureState` and `IKeyboardBindingInspector` for `GetBindingConflicts()` (namespace `Core.Execution`). Both share the pipeline singleton; concrete APIs remain available. Declared capabilities do not prove hardware delivery. See [public contracts](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/docs/public-contracts.md). [Recording and replay](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/docs/audit-stabilization.md#diagnóstico-teste-e-replay) are bounded, in-memory and redacted by default; replay targets a handler, never the OS.
 
 ## Route input by device
+
+Inject `IKeyboardDeviceService` from `GlobalKeyboardCapture.Maui.Core.Execution`. Android provides a `Devices` snapshot and `DeviceConnected`, `DeviceChanged` and `DeviceDisconnected` events. Unsubscribe when the page closes. Check `IsSupported` first. Other platforms expose an empty inventory. `ConnectionId` distinguishes reconnections that reuse a numeric ID. A device descriptor is a routing hint, not proof of identity.
 
 Use an immutable filter on a registration or scope. Registration and scope filters are combined with AND semantics.
 
@@ -420,7 +476,7 @@ The package is marked `IsTrimmable` and `IsAotCompatible`, does not root its ent
 - `IKeyHandlerService` now includes attachment leases, priorities, scopes, suspension, diagnostics, and state introspection.
 - iOS and Mac Catalyst are first-class targets; unsupported OS-global hotkeys are discoverable through `IsSupported`.
 
-See [CHANGELOG.md](CHANGELOG.md) for the full release history and [ROADMAP.md](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/ROADMAP.md) for validation status and future work.
+See [CHANGELOG.md](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/CHANGELOG.md) for the full release history and [ROADMAP.md](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.0.0/ROADMAP.md) for validation status and future work.
 
 ## Build and test
 
