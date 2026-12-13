@@ -99,6 +99,7 @@ jobs:
 
       - name: Test actual library assembly
         if: matrix.name == 'Windows'
+        timeout-minutes: 8
         run: dotnet test --project GlobalKeyboardCapture.Maui.ConsumerTests/GlobalKeyboardCapture.Maui.ConsumerTests.csproj -c Release -p:LibraryTargetFramework=${{ matrix.tfm }}
 
   android-integration:

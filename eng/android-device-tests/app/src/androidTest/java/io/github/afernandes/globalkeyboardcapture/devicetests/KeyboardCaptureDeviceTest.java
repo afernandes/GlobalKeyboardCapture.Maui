@@ -44,6 +44,8 @@ public final class KeyboardCaptureDeviceTest {
         waitForTextContaining(device, "location=Numpad");
         Log.i(TAG, "PASS NumpadEnter");
 
+        scrollAndWaitForText(device, "No completed scan yet.");
+        device.waitForIdle();
         int[] barcodeKeys = new int[] {
             KeyEvent.KEYCODE_1,
             KeyEvent.KEYCODE_2,
@@ -54,7 +56,7 @@ public final class KeyboardCaptureDeviceTest {
         };
         assertTrue("Barcode key sequence could not be injected.",
             device.pressKeyCodes(barcodeKeys));
-        scrollAndWaitForText(device, "12345");
+        waitForText(device, "12345");
         Log.i(TAG, "PASS KeyboardWedgeScanner");
     }
 

@@ -181,9 +181,14 @@ public partial class MainPage : ContentPage
         });
     }
 
-    private void OnScanRejected(object? sender, ScanRejection rejection) =>
+    private void OnScanRejected(object? sender, ScanRejection rejection)
+    {
+#if ANDROID
+        Android.Util.Log.Info("GKC.Integration", $"Scan rejected: {rejection.Reason}");
+#endif
         MainThread.BeginInvokeOnMainThread(() =>
             ScanMetadataLabel.Text = $"Rejected · {rejection.ProfileName} · {rejection.Reason}");
+    }
 
     private void OnDeviceChanged(object? sender, KeyboardDeviceInfo device) =>
         MainThread.BeginInvokeOnMainThread(UpdatePipelineStatus);
