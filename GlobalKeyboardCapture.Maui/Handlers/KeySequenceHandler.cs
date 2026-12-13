@@ -1,13 +1,30 @@
 ﻿using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
+using GlobalKeyboardCapture.Maui.Core.Execution;
 
 namespace GlobalKeyboardCapture.Maui.Handlers;
 
 /// <summary>
 /// Matches ordered key-gesture sequences such as Ctrl+K followed by Ctrl+C.
 /// </summary>
-public sealed class KeySequenceHandler : IKeyHandler, IDisposable
+public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKeyHandler
 {
+    /// <summary>Gets or initializes the UI scheduler and callback error reporter.</summary>
+    public KeyboardActionDispatcher Execution { get; init; } = new();
+    private long _inputGeneration;
+    private (KeyboardPlatform, long, int?, long)? _source;
+
+    /// <inheritdoc/>
+    public void ResetInput()
+    {
+        lock (_lockObject)
+        {
+            _inputGeneration++;
+            _source = null;
+            foreach (var registration in _sequences.Values) ClearProgress(registration);
+        }
+        RaiseProgressChanged();
+    }
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(1);
 
     private readonly object _lockObject = new();
@@ -160,6 +177,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
         lock (_lockObject)
         {
             ThrowIfDisposed();
+            _inputGeneration++;
             foreach (var registration in _sequences.Values)
             {
                 progressChanged |= HasProgress(registration);
@@ -180,6 +198,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
         lock (_lockObject)
         {
             ThrowIfDisposed();
+            _inputGeneration++;
             foreach (var registration in _sequences.Values)
             {
                 changed |= HasProgress(registration);
@@ -240,11 +259,24 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
         }
 
         var timestamp = _timeProvider.GetTimestamp();
-        List<Action>? completedActions = null;
+        List<SequenceRegistration>? completedActions = null;
         List<SequenceRegistration>? completedRegistrations = null;
         var progressChanged = false;
+        long inputGeneration;
         lock (_lockObject)
         {
+            ThrowIfDisposed();
+            var source = (key.Platform, key.WindowId, key.Device?.Id, key.Device?.ConnectionId ?? 0);
+            if (_source.HasValue && _source.Value != source)
+            {
+                foreach (var registration in _sequences.Values)
+                {
+                    progressChanged |= HasProgress(registration);
+                    ClearProgress(registration);
+                }
+            }
+            _source = source;
+            inputGeneration = _inputGeneration;
             foreach (var registration in _sequences.Values)
             {
                 var previousProgress = registration.Progress;
@@ -254,6 +286,8 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
                     registration.Progress = 0;
                 }
 
+                while (registration.Progress > 0 && registration.Sequence[registration.Progress] != gesture)
+                    registration.Progress = registration.Failure[registration.Progress - 1];
                 if (registration.Sequence[registration.Progress] == gesture)
                 {
                     registration.Progress++;
@@ -272,6 +306,8 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
                 }
 
                 progressChanged |= previousProgress != registration.Progress;
+                if (registration.Progress > 0 && registration.Progress < registration.Sequence.Length)
+                    SchedulePartialExpiry(registration);
             }
 
             if (completedRegistrations is not null)
@@ -279,6 +315,10 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
                 foreach (var completed in completedRegistrations)
                 {
                     completed.Progress = 0;
+                    completed.PartialTimer?.Dispose();
+                    completed.PartialTimer = null;
+                    if (_overlapPolicy == SequenceOverlapPolicy.PreferLongest)
+                        progressChanged |= CancelPendingPrefixes(completed.Sequence);
                     if (_overlapPolicy == SequenceOverlapPolicy.PreferLongest
                         && HasActiveLongerCandidate(completed))
                     {
@@ -291,7 +331,12 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
                         progressChanged |= CancelPendingPrefixes(completed.Sequence);
 
                     completedActions ??= [];
-                    completedActions.Add(completed.Action);
+                    completedActions.Add(completed);
+                    if (_overlapPolicy == SequenceOverlapPolicy.ExecuteImmediately)
+                    {
+                        completed.Progress = completed.Failure[^1];
+                        if (completed.Progress > 0) SchedulePartialExpiry(completed);
+                    }
                 }
             }
 
@@ -313,9 +358,9 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
 
         if (completedActions is not null)
         {
-            key.Handled = true;
+            key.Handled |= completedRegistrations is { Count: > 0 };
             foreach (var action in completedActions)
-                MainThread.BeginInvokeOnMainThread(() => InvokeSafely(action));
+                DispatchAction(action, inputGeneration);
         }
     }
 
@@ -368,28 +413,30 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
     {
         registration.PendingTimer?.Dispose();
         registration.IsCompletionPending = true;
-        var state = new PendingCompletionState(this, registration);
+        var state = new PendingCompletionState(this, registration, ++registration.TimerGeneration);
         registration.PendingTimer = _timeProvider.CreateTimer(
             static timerState =>
             {
                 var pending = (PendingCompletionState)timerState!;
-                pending.Owner.CompletePendingAfterTimeout(pending.Registration);
+                pending.Owner.CompletePendingAfterTimeout(pending.Registration, pending.Generation);
             },
             state,
             registration.Timeout,
             Timeout.InfiniteTimeSpan);
     }
 
-    private void CompletePendingAfterTimeout(SequenceRegistration registration)
+    private void CompletePendingAfterTimeout(SequenceRegistration registration, long generation)
     {
-        Action? action = null;
+        SequenceRegistration? action = null;
         ITimer? elapsedTimer = null;
         var changed = false;
+        long inputGeneration;
         lock (_lockObject)
         {
             if (_isDisposed
                 || !_sequences.TryGetValue(registration.Key, out var current)
                 || current.Id != registration.Id
+                || current.TimerGeneration != generation
                 || !current.IsCompletionPending)
             {
                 return;
@@ -398,7 +445,8 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
             current.IsCompletionPending = false;
             elapsedTimer = current.PendingTimer;
             current.PendingTimer = null;
-            action = current.Action;
+            action = current;
+            inputGeneration = _inputGeneration;
             changed = true;
 
             foreach (var candidate in _sequences.Values)
@@ -413,7 +461,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
         elapsedTimer?.Dispose();
         if (changed)
             RaiseProgressChanged();
-        MainThread.BeginInvokeOnMainThread(() => InvokeSafely(action));
+        DispatchAction(action, inputGeneration);
     }
 
     private bool CancelPendingPrefixes(IReadOnlyList<KeyGesture> completedSequence)
@@ -435,13 +483,13 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
 
     private static void TakePendingCompletion(
         SequenceRegistration registration,
-        ref List<Action>? completedActions)
+        ref List<SequenceRegistration>? completedActions)
     {
         registration.IsCompletionPending = false;
         registration.PendingTimer?.Dispose();
         registration.PendingTimer = null;
         completedActions ??= [];
-        completedActions.Add(registration.Action);
+        completedActions.Add(registration);
     }
 
     private static bool HasProgress(SequenceRegistration registration) =>
@@ -449,6 +497,9 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
 
     private static void ClearProgress(SequenceRegistration registration)
     {
+        registration.TimerGeneration++;
+        registration.PartialTimer?.Dispose();
+        registration.PartialTimer = null;
         registration.Progress = 0;
         registration.IsCompletionPending = false;
         registration.PendingTimer?.Dispose();
@@ -461,18 +512,40 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
         if (subscriber is null)
             return;
 
-        MainThread.BeginInvokeOnMainThread(() =>
+        Execution.Dispatch(() =>
         {
-            try
-            {
-                subscriber(this, EventArgs.Empty);
-            }
-            catch (Exception exception)
-            {
-                System.Diagnostics.Debug.WriteLine(
-                    $"[GlobalKeyboardCapture] Sequence progress subscriber threw: {exception}");
-            }
+            foreach (EventHandler observer in subscriber.GetInvocationList())
+                Execution.Invoke(() => observer(this, EventArgs.Empty), "SequenceProgress");
+        }, "SequenceProgress");
+    }
+
+    private void DispatchAction(SequenceRegistration registration, long generation)
+    {
+        Execution.Dispatch(registration.Action, "SequenceAction", () =>
+        {
+            lock (_lockObject) return !_isDisposed && generation == _inputGeneration
+                && _sequences.TryGetValue(registration.Key, out var current) && current.Id == registration.Id;
         });
+    }
+
+    private void SchedulePartialExpiry(SequenceRegistration registration)
+    {
+        registration.PartialTimer?.Dispose();
+        var timestamp = registration.LastTimestamp;
+        var generation = ++registration.PartialGeneration;
+        registration.PartialTimer = _timeProvider.CreateTimer(_ =>
+        {
+            lock (_lockObject)
+            {
+                if (_isDisposed || registration.PartialGeneration != generation
+                    || registration.LastTimestamp != timestamp || registration.Progress == 0)
+                    return;
+                registration.Progress = 0;
+                registration.PartialTimer?.Dispose();
+                registration.PartialTimer = null;
+            }
+            RaiseProgressChanged();
+        }, null, registration.Timeout, Timeout.InfiniteTimeSpan);
     }
 
     private static string CreateSequenceKey(IReadOnlyList<KeyGesture> sequence)
@@ -481,19 +554,6 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
             return string.Empty;
 
         return string.Join('\u001F', sequence);
-    }
-
-    private static void InvokeSafely(Action action)
-    {
-        try
-        {
-            action();
-        }
-        catch (Exception exception)
-        {
-            System.Diagnostics.Debug.WriteLine(
-                $"[GlobalKeyboardCapture] Key-sequence action threw: {exception}");
-        }
     }
 
     private void UnregisterSequence(string key, long registrationId)
@@ -543,17 +603,34 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable
         public long Id { get; } = id;
         public string Key { get; } = key;
         public KeyGesture[] Sequence { get; } = sequence;
+        public int[] Failure { get; } = BuildFailure(sequence);
         public Action Action { get; } = action;
         public TimeSpan Timeout { get; } = timeout;
         public int Progress { get; set; }
         public long LastTimestamp { get; set; }
         public bool IsCompletionPending { get; set; }
         public ITimer? PendingTimer { get; set; }
+        public ITimer? PartialTimer { get; set; }
+        public long TimerGeneration { get; set; }
+        public long PartialGeneration { get; set; }
+
+        private static int[] BuildFailure(KeyGesture[] gestures)
+        {
+            var result = new int[gestures.Length];
+            for (int i = 1, length = 0; i < gestures.Length; i++)
+            {
+                while (length > 0 && gestures[i] != gestures[length]) length = result[length - 1];
+                if (gestures[i] == gestures[length]) length++;
+                result[i] = length;
+            }
+            return result;
+        }
     }
 
     private sealed record PendingCompletionState(
         KeySequenceHandler Owner,
-        SequenceRegistration Registration);
+        SequenceRegistration Registration,
+        long Generation);
 
     private sealed class SequenceRegistrationToken : IDisposable
     {

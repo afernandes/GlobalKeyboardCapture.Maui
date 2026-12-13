@@ -13,6 +13,7 @@ public sealed class CaptureControlTests
     {
         var platform = new FakePlatformKeyHandler();
         var service = CreateService(platform);
+        service.Initialize(new object());
         var handler = new RecordingKeyHandler();
         service.RegisterHandler(handler);
 
@@ -34,6 +35,7 @@ public sealed class CaptureControlTests
     {
         var platform = new FakePlatformKeyHandler();
         var service = CreateService(platform);
+        service.Initialize(new object());
         var handler = new RecordingKeyHandler();
         service.RegisterHandler(handler);
         using var suspension = service.SuspendCapture();

@@ -3,11 +3,12 @@ using GlobalKeyboardCapture.Maui.Configuration;
 using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
 using Microsoft.Extensions.Logging;
+using GlobalKeyboardCapture.Maui.Core.Execution;
 
 namespace GlobalKeyboardCapture.Maui.Core.Services;
 
 /// <inheritdoc cref="IKeyHandlerService"/>
-public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
+public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStateProvider, IKeyboardBindingInspector, IDisposable, IAsyncDisposable
 {
     private const int INITIAL_HANDLERS_CAPACITY = 8;
 
@@ -15,11 +16,11 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
     // List (not HashSet) so dispatch honors registration order — required for
     // StopOnHandled, which makes handler order observable.
     private readonly List<HandlerRegistration> _handlers;
+    private HandlerRegistration[] _snapshot = [];
+    private long _generation;
     private readonly IPlatformKeyHandler _platformHandler;
     private readonly ILogger<KeyHandlerService> _logger;
     private readonly KeyHandlerOptions _options;
-    private readonly CancellationTokenSource _asyncHandlerCancellation = new();
-    private readonly CancellationToken _asyncHandlerCancellationToken;
     private readonly HashSet<long> _activeSuspensions = [];
     private readonly Dictionary<object, PlatformViewRegistration> _platformViews =
         new(ReferenceEqualityComparer.Instance);
@@ -27,9 +28,57 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
     private long _nextPlatformViewRegistrationId;
     private long _nextSuspensionId;
     private bool _isDisposed;
+    private Task _shutdown = Task.CompletedTask;
+    private readonly TaskCompletionSource _disposeCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly HashSet<Task> _retiringWorkers = [];
 
     /// <inheritdoc/>
     public event EventHandler<KeyboardDiagnosticEventArgs>? DiagnosticEvent;
+
+    /// <summary>Gets service attachment status separately from declared native capabilities.</summary>
+    public KeyboardCaptureState CaptureState
+    {
+        get
+        {
+            lock (_lockObject) return new KeyboardCaptureState
+            {
+                IsEnabled = !_isDisposed && _activeSuspensions.Count == 0,
+                AttachedViews = _platformViews.Count,
+                Capabilities = _platformHandler.Capabilities
+            };
+        }
+    }
+
+    /// <summary>Reports potential overlaps across active command handlers. Device-filter intersection is not inferred.</summary>
+    public IReadOnlyList<KeyboardBindingConflict> GetBindingConflicts()
+    {
+        HandlerRegistration[] registrations;
+        lock (_lockObject) registrations = _handlers.ToArray();
+        var candidates = new List<(HandlerRegistration Registration, KeyBinding Binding)>();
+        foreach (var registration in registrations)
+        {
+            if (registration.Scope is { IsEnabled: false } || registration.Handler is not IKeyBindingProvider provider) continue;
+            foreach (var binding in provider.RegisteredBindings) candidates.Add((registration, binding));
+        }
+        var conflicts = new List<KeyboardBindingConflict>();
+        for (var i = 0; i < candidates.Count; i++)
+            for (var j = i + 1; j < candidates.Count; j++)
+            {
+                var first = candidates[i];
+                var second = candidates[j];
+                if (!first.Binding.Overlaps(second.Binding)) continue;
+                conflicts.Add(new KeyboardBindingConflict
+                {
+                    First = first.Binding,
+                    Second = second.Binding,
+                    FirstScope = first.Registration.Scope?.Name,
+                    SecondScope = second.Registration.Scope?.Name,
+                    FirstPriority = first.Registration.Priority,
+                    SecondPriority = second.Registration.Priority
+                });
+            }
+        return conflicts;
+    }
 
     /// <inheritdoc/>
     public bool IsInitialized
@@ -74,7 +123,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
         {
             lock (_lockObject)
             {
-                return !_isDisposed && _activeSuspensions.Count == 0;
+                return !_isDisposed && _platformViews.Count > 0 && _activeSuspensions.Count == 0;
             }
         }
     }
@@ -115,8 +164,8 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
     {
         _platformHandler = platformHandler ?? throw new ArgumentNullException(nameof(platformHandler));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _options = options ?? throw new ArgumentNullException(nameof(options));
-        _asyncHandlerCancellationToken = _asyncHandlerCancellation.Token;
+        _options = options?.Snapshot() ?? throw new ArgumentNullException(nameof(options));
+        if (_options.AsyncQueueCapacity <= 0) throw new ArgumentOutOfRangeException(nameof(options));
         _handlers = new List<HandlerRegistration>(INITIAL_HANDLERS_CAPACITY);
         _platformHandler.ConfigureHandler(HandleKeyPress);
         if (_options.EnableDiagnostics)
@@ -168,6 +217,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
             KeyboardMetricsRecorder.RecordEventReceived(key.IsRepeat);
 
         HandlerRegistration[] currentHandlers;
+        long generation;
         var isSuspended = false;
         lock (_lockObject)
         {
@@ -176,7 +226,8 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
             // crash the platform input pipeline.
             if (_isDisposed) return;
             isSuspended = _activeSuspensions.Count > 0;
-            currentHandlers = isSuspended ? [] : _handlers.ToArray();
+            generation = _generation;
+            currentHandlers = _snapshot;
         }
 
         if (isSuspended)
@@ -190,6 +241,15 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
                     KeyboardDiagnosticStage.Ignored,
                     "Capture is suspended."));
             }
+            return;
+        }
+
+        if ((_options.FocusPolicy == KeyboardFocusPolicy.IgnoreTextInput
+                && key.FocusKind is KeyboardFocusKind.Text or KeyboardFocusKind.Password)
+            || (_options.FocusPolicy == KeyboardFocusPolicy.IgnorePasswordInput
+                && key.FocusKind == KeyboardFocusKind.Password))
+        {
+            if (metricsEnabled) KeyboardMetricsRecorder.RecordEventIgnored();
             return;
         }
 
@@ -218,29 +278,48 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
         var stopOnHandled = _options.StopOnHandled;
         foreach (var registration in currentHandlers)
         {
+            if (generation != Volatile.Read(ref _generation)) break;
+            if (!registration.Active) continue;
             if (registration.Scope is { IsEnabled: false })
+            {
+                ReportIgnoredEvent(key, "Handler scope is disabled.");
                 continue;
+            }
             if (registration.Scope?.DeviceFilter is { } scopeFilter && !scopeFilter.Matches(key))
+            {
+                ReportIgnoredEvent(key, "Origin does not match the scope device filter.");
                 continue;
+            }
             if (registration.DeviceFilter is { } deviceFilter && !deviceFilter.Matches(key))
+            {
+                ReportIgnoredEvent(key, "Origin does not match the handler device filter.");
                 continue;
+            }
 
             var handler = registration.Handler;
             var measureDuration = false;
             var startedTimestamp = 0L;
             try
             {
-                if (handler.ShouldHandle(key))
+                if (handler.ShouldHandle(key) && registration.Active && generation == Volatile.Read(ref _generation)
+                    && registration.Scope is not { IsEnabled: false })
                 {
                     if (metricsEnabled)
                         KeyboardMetricsRecorder.RecordHandlerInvocation();
                     if (handler is IAsyncKeyHandler asyncHandler)
                     {
-                        var snapshot = key.CreateSnapshot();
-                        _ = Task.Run(() => ExecuteAsyncHandler(
-                            asyncHandler,
-                            snapshot,
-                            _asyncHandlerCancellationToken));
+                        var accepted = false;
+                        lock (_lockObject)
+                        {
+                            if (!_isDisposed && _activeSuspensions.Count == 0 && registration.Active
+                                && registration.Scope is not { IsEnabled: false })
+                                accepted = registration.Queue?.TryEnqueue(key) == true;
+                        }
+                        if (!accepted)
+                        {
+                            if (metricsEnabled) KeyboardMetricsRecorder.RecordEventIgnored();
+                            ReportIgnoredEvent(key, "Asynchronous queue is full or registration ended.");
+                        }
                     }
                     else
                     {
@@ -265,7 +344,11 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
                     KeyboardMetricsRecorder.RecordHandlerDuration(startedTimestamp);
             }
 
-            if (stopOnHandled && key.Handled) break;
+            if (stopOnHandled && key.Handled)
+            {
+                ReportIgnoredEvent(key, "Remaining handlers skipped because StopOnHandled is enabled.");
+                break;
+            }
         }
     }
 
@@ -308,12 +391,17 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
                 priority,
                 scope,
                 deviceFilter);
+            if (handler is IAsyncKeyHandler asyncHandler)
+                registration.Queue = new AsyncKeyboardQueue(_options.AsyncQueueCapacity,
+                    (snapshot, token) => ExecuteIfActive(registration, asyncHandler, snapshot, token),
+                    exception => _logger.LogError(exception, "Asynchronous queue failed"));
             var insertionIndex = _handlers.FindIndex(item => item.Priority < priority);
             if (insertionIndex < 0)
                 _handlers.Add(registration);
             else
                 _handlers.Insert(insertionIndex, registration);
 
+            _snapshot = _handlers.ToArray();
             return new HandlerRegistrationToken(this, registration.Id);
         }
     }
@@ -340,6 +428,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
             : 0L;
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             await handler.HandleKeyAsync(snapshot, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -357,6 +446,17 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
             if (metricsEnabled)
                 KeyboardMetricsRecorder.RecordHandlerDuration(startedTimestamp);
         }
+    }
+
+    private Task ExecuteIfActive(HandlerRegistration registration, IAsyncKeyHandler handler,
+        KeyEventArgs snapshot, CancellationToken token)
+    {
+        lock (_lockObject)
+        {
+            if (_isDisposed || _activeSuspensions.Count > 0 || !registration.Active
+                || registration.Scope is { IsEnabled: false }) return Task.CompletedTask;
+        }
+        return ExecuteAsyncHandler(handler, snapshot, token);
     }
 
     /// <inheritdoc/>
@@ -473,23 +573,32 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
     {
         if (handler == null) return false;
 
+        HandlerRegistration[] removed;
         lock (_lockObject)
         {
             if (_isDisposed) return false;
-            return _handlers.RemoveAll(registration => ReferenceEquals(registration.Handler, handler)) > 0;
+            removed = _handlers.Where(registration => ReferenceEquals(registration.Handler, handler)).ToArray();
+            TrackRemoval(removed);
         }
+        foreach (var registration in removed) Retire(registration);
+        return removed.Length > 0;
     }
 
     /// <inheritdoc/>
     public IDisposable SuspendCapture()
     {
+        HandlerRegistration[] registrations;
+        long suspensionId;
         lock (_lockObject)
         {
             ThrowIfDisposed();
-            var suspensionId = ++_nextSuspensionId;
+            suspensionId = ++_nextSuspensionId;
             _activeSuspensions.Add(suspensionId);
-            return new SuspensionToken(this, suspensionId);
+            Interlocked.Increment(ref _generation);
+            registrations = _handlers.ToArray();
         }
+        foreach (var registration in registrations) ResetRegistration(registration);
+        return new SuspensionToken(this, suspensionId);
     }
 
     /// <inheritdoc/>
@@ -530,11 +639,66 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
 
     private void UnregisterHandler(long registrationId)
     {
+        HandlerRegistration? removed;
         lock (_lockObject)
         {
             if (_isDisposed) return;
-            _handlers.RemoveAll(registration => registration.Id == registrationId);
+            removed = _handlers.Find(registration => registration.Id == registrationId);
+            if (removed is not null) TrackRemoval([removed]);
         }
+        if (removed is not null) Retire(removed);
+    }
+
+    private void ResetRegistration(HandlerRegistration registration)
+    {
+        registration.Queue?.Reset();
+        if (registration.Handler is IResettableKeyHandler resettable)
+        {
+            try { resettable.ResetInput(); }
+            catch (Exception exception) { _logger.LogError(exception, "Input reset failed"); }
+        }
+    }
+
+    // Called under the registry lock. Publish worker ownership before cancellation can run user code.
+    private void TrackRemoval(HandlerRegistration[] removed)
+    {
+        if (removed.Length == 0) return;
+        foreach (var registration in removed)
+        {
+            registration.Active = false;
+            if (registration.Queue is { } queue) _retiringWorkers.Add(queue.Completion);
+        }
+        _handlers.RemoveAll(static registration => !registration.Active);
+        _snapshot = _handlers.ToArray();
+    }
+
+    private void Retire(HandlerRegistration registration)
+    {
+        ResetRegistration(registration);
+        if (registration.Queue is not { } queue) return;
+        queue.Stop();
+        _ = queue.Completion.ContinueWith(completed =>
+        {
+            lock (_lockObject) _retiringWorkers.Remove(completed);
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    private void ResetScope(CaptureScope scope)
+    {
+        HandlerRegistration[] registrations;
+        lock (_lockObject) registrations = _handlers.Where(item => ReferenceEquals(item.Scope, scope)).ToArray();
+        foreach (var registration in registrations) ResetRegistration(registration);
+    }
+
+    private void RemoveScope(CaptureScope scope)
+    {
+        HandlerRegistration[] registrations;
+        lock (_lockObject)
+        {
+            registrations = _handlers.Where(item => ReferenceEquals(item.Scope, scope)).ToArray();
+            TrackRemoval(registrations);
+        }
+        foreach (var registration in registrations) Retire(registration);
     }
 
     private void ResumeCapture(long suspensionId)
@@ -551,6 +715,11 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
         if (!_options.EnableDiagnostics)
             return;
 
+        if (!_options.IncludeSensitiveDiagnosticData)
+            diagnostic = new KeyboardDiagnosticEventArgs(diagnostic.Stage, diagnostic.Platform, null,
+                nativeAction: diagnostic.NativeAction, repeatCount: diagnostic.RepeatCount,
+                reason: diagnostic.Reason, timestamp: diagnostic.Timestamp);
+
         _logger.LogInformation(
             "Keyboard event {Stage}: Platform={Platform}, Key={NormalizedKey}, NativeKeyCode={NativeKeyCode}, ScanCode={ScanCode}, Action={Action}, Flags={Flags}, Repeat={RepeatCount}, DeviceId={DeviceId}, Reason={Reason}",
             diagnostic.Stage,
@@ -566,7 +735,12 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
 
         try
         {
-            DiagnosticEvent?.Invoke(this, diagnostic);
+            if (DiagnosticEvent is { } handlers)
+                foreach (EventHandler<KeyboardDiagnosticEventArgs> handler in handlers.GetInvocationList())
+                {
+                    try { handler(this, diagnostic); }
+                    catch (Exception exception) { _logger.LogError(exception, "A diagnostic subscriber failed"); }
+                }
         }
         catch (Exception exception)
         {
@@ -594,13 +768,16 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
     private void Dispose(bool disposing)
     {
         var shouldDispose = false;
+        HandlerRegistration[] registrations;
         lock (_lockObject)
         {
             if (_isDisposed)
                 return;
             _isDisposed = true;
             shouldDispose = disposing;
-            _handlers.Clear();
+            registrations = _handlers.ToArray();
+            Interlocked.Increment(ref _generation);
+            TrackRemoval(registrations);
             _activeSuspensions.Clear();
             _platformViews.Clear();
         }
@@ -608,7 +785,9 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
         if (!shouldDispose)
             return;
 
-        _asyncHandlerCancellation.Cancel();
+        foreach (var registration in registrations) Retire(registration);
+        lock (_lockObject) _shutdown = Task.WhenAll(_retiringWorkers);
+
         try
         {
             _platformHandler.Cleanup();
@@ -617,17 +796,29 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
         {
             _logger.LogError(ex, "Error during service disposal");
         }
-        _asyncHandlerCancellation.Dispose();
+        finally { _disposeCompleted.TrySetResult(); }
     }
 
     #endregion
+
+    /// <summary>Stops capture and waits for cooperative asynchronous handlers to finish.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        Dispose();
+        await _disposeCompleted.Task.ConfigureAwait(false);
+        await _shutdown.ConfigureAwait(false);
+    }
 
     private sealed record HandlerRegistration(
         long Id,
         IKeyHandler Handler,
         int Priority,
         CaptureScope? Scope,
-        KeyboardDeviceFilter? DeviceFilter);
+        KeyboardDeviceFilter? DeviceFilter)
+    {
+        public volatile bool Active = true;
+        public AsyncKeyboardQueue? Queue { get; set; }
+    }
 
     private sealed class PlatformViewRegistration(
         long id,
@@ -698,7 +889,6 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
     {
         private readonly object _scopeLock = new();
         private readonly KeyHandlerService _owner;
-        private readonly List<IDisposable> _registrations = [];
         private int _isEnabled;
         private bool _isDisposed;
 
@@ -728,6 +918,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
                     ThrowIfDisposed();
                     Volatile.Write(ref _isEnabled, value ? 1 : 0);
                 }
+                if (!value) _owner.ResetScope(this);
             }
         }
 
@@ -752,25 +943,20 @@ public sealed class KeyHandlerService : IKeyHandlerService, IDisposable
             {
                 ThrowIfDisposed();
                 var registration = _owner.RegisterHandler(handler, priority, this, deviceFilter);
-                _registrations.Add(registration);
                 return registration;
             }
         }
 
         public void Dispose()
         {
-            IDisposable[] registrations;
             lock (_scopeLock)
             {
                 if (_isDisposed) return;
                 _isDisposed = true;
                 Volatile.Write(ref _isEnabled, 0);
-                registrations = _registrations.ToArray();
-                _registrations.Clear();
             }
 
-            foreach (var registration in registrations)
-                registration.Dispose();
+            _owner.RemoveScope(this);
         }
 
         private void ThrowIfDisposed()

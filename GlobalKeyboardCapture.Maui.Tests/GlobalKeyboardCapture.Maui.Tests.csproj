@@ -14,6 +14,14 @@
   </PropertyGroup>
 
   <!--
+    README examples are compared verbatim with the source compiled by the sample.
+  -->
+  <ItemGroup>
+    <None Include="../README.md" Link="Documentation/README.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../docs/snippets/CheckoutPage.cs" Link="Documentation/CheckoutPage.cs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
     The library multi-targets only MAUI platform TFMs (net10.0-android / -windows10...).
     A plain net10.0 test project cannot ProjectReference a MAUI lib directly, so we
     link the platform-agnostic source files and provide a tiny MainThread shim. This
@@ -21,6 +29,7 @@
     code path for the logic under test.
   -->
   <ItemGroup>
+    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Execution\*.cs" Link="Linked\Execution\%(Filename)%(Extension)" />
     <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Mapping\AppleKeyMapper.cs" Link="Linked\AppleKeyMapper.cs" />
     <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Mapping\PlatformKeyMapper.cs" Link="Linked\PlatformKeyMapper.cs" />
     <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyEventArgs.cs" Link="Linked\KeyEventArgs.cs" />

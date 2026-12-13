@@ -24,6 +24,12 @@ public sealed class KeyEventArgs
     /// <summary>Gets or sets the platform that produced this event.</summary>
     public KeyboardPlatform Platform { get; set; }
 
+    /// <summary>Process-local window identity, or zero when the source is application-wide.</summary>
+    public long WindowId { get; set; }
+
+    /// <summary>Focus category when adapter focus filtering is enabled.</summary>
+    public Core.Execution.KeyboardFocusKind FocusKind { get; set; }
+
     /// <summary>Gets or sets whether this event represents a key press or release.</summary>
     public KeyboardEventType EventType { get; set; } = KeyboardEventType.KeyDown;
 
@@ -50,6 +56,9 @@ public sealed class KeyEventArgs
 
     /// <summary>Gets or sets the printable character represented by this event.</summary>
     public char? Character { get; set; }
+
+    /// <summary>Gets or sets text produced by the native keyboard layout, independently of the canonical gesture. Null means unavailable; empty means no text.</summary>
+    public string? Text { get; set; }
 
     /// <summary>Gets or sets the legacy canonical function-key name.</summary>
     public string? FunctionKey { get; set; }
@@ -333,6 +342,8 @@ public sealed class KeyEventArgs
 
     private void ApplyKeyboardKey(KeyboardKey key)
     {
+        if (!Enum.IsDefined(key) || key == KeyboardKey.Character)
+            throw new ArgumentOutOfRangeException(nameof(key), "Assign Character for character keys.");
         ClearLogicalKey();
         _typedKey = key;
 

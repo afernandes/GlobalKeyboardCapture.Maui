@@ -15,7 +15,7 @@ public sealed class KeyboardDiagnosticsTests
         var service = new KeyHandlerService(
             platform,
             NullLogger<KeyHandlerService>.Instance,
-            new KeyHandlerOptions { EnableDiagnostics = true });
+            new KeyHandlerOptions { EnableDiagnostics = true, IncludeSensitiveDiagnosticData = true });
         KeyboardDiagnosticEventArgs? observed = null;
         service.DiagnosticEvent += (_, diagnostic) => observed = diagnostic;
 

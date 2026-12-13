@@ -1,4 +1,5 @@
 ﻿using GlobalKeyboardCapture.Maui.Configuration;
+using GlobalKeyboardCapture.Maui.Core.Execution;
 using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Platforms.Windows;
 using Microsoft.UI.Input;
@@ -24,6 +25,13 @@ internal sealed class WindowsKeyHandler : IPlatformKeyHandler, IDisposable
     private readonly Func<VirtualKey, CoreVirtualKeyStates> _getKeyState;
 
     public bool SupportsMultiplePlatformViews => true;
+    public Core.Execution.KeyboardCapabilities Capabilities { get; } = new()
+    {
+        CanSuppressNativeInput = true,
+        HasNativeText = true,
+        HasGlobalHotkeys = true,
+        MaximumFunctionKey = 24
+    };
 
     public WindowsKeyHandler()
         : this(new KeyHandlerOptions())
@@ -32,7 +40,7 @@ internal sealed class WindowsKeyHandler : IPlatformKeyHandler, IDisposable
 
     public WindowsKeyHandler(KeyHandlerOptions options)
     {
-        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _options = options?.Snapshot() ?? throw new ArgumentNullException(nameof(options));
         _getKeyState = InputKeyboardSource.GetKeyStateForCurrentThread;
     }
 
@@ -281,7 +289,7 @@ internal sealed class WindowsKeyHandler : IPlatformKeyHandler, IDisposable
         if (args.KeyStatus.WasKeyDown && !_options.AllowKeyRepeat)
             return;
 
-        ProcessKey(args, Core.Models.KeyboardEventType.KeyDown);
+        ProcessKey(sender, args, Core.Models.KeyboardEventType.KeyDown);
     }
 
     private void OnKeyUp(object sender, KeyRoutedEventArgs args)
@@ -289,16 +297,39 @@ internal sealed class WindowsKeyHandler : IPlatformKeyHandler, IDisposable
         if (args.Handled || !_options.CaptureKeyUp)
             return;
 
-        ProcessKey(args, Core.Models.KeyboardEventType.KeyUp);
+        ProcessKey(sender, args, Core.Models.KeyboardEventType.KeyUp);
     }
 
-    private void ProcessKey(KeyRoutedEventArgs args, Core.Models.KeyboardEventType eventType)
+    private void ProcessKey(object sender, KeyRoutedEventArgs args, Core.Models.KeyboardEventType eventType)
     {
+        long windowId = 0;
+        lock (_lockObject)
+        {
+            foreach (var subscription in _subscriptions.Values)
+            {
+                if (!ReferenceEquals(subscription.SubscribedContent, sender)) continue;
+                windowId = subscription.Id;
+                break;
+            }
+        }
+        if (windowId == 0) return;
+
+        var focus = _options.FocusPolicy != KeyboardFocusPolicy.Always && sender is UIElement { XamlRoot: { } root }
+            ? Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) : null;
         var keyEvent = new Core.Models.KeyEventArgs
         {
+            WindowId = windowId,
+            FocusKind = focus switch
+            {
+                Microsoft.UI.Xaml.Controls.PasswordBox => KeyboardFocusKind.Password,
+                Microsoft.UI.Xaml.Controls.TextBox or Microsoft.UI.Xaml.Controls.RichEditBox => KeyboardFocusKind.Text,
+                null => KeyboardFocusKind.Unknown,
+                _ => KeyboardFocusKind.Other
+            },
             Platform = Core.Models.KeyboardPlatform.Windows,
             EventType = eventType,
-            Location = GetKeyLocation(args.Key),
+            Location = args.Key == VirtualKey.Enter && args.KeyStatus.IsExtendedKey
+                ? Core.Models.KeyLocation.Numpad : GetKeyLocation(args.Key),
             NativeKeyCode = (int)args.Key,
             NativeScanCode = (int)args.KeyStatus.ScanCode,
             NativeFlags = _onDiagnostic is null
@@ -338,7 +369,7 @@ internal sealed class WindowsKeyHandler : IPlatformKeyHandler, IDisposable
             CapsLockKey = args.Key == VirtualKey.CapitalLock,
             NumLockKey = args.Key == VirtualKey.NumberKeyLock,
             ScrollLockKey = args.Key == VirtualKey.Scroll,
-            PrintScreenKey = args.Key == VirtualKey.Print,
+            PrintScreenKey = args.Key == VirtualKey.Snapshot,
             PauseBreakKey = args.Key == VirtualKey.Pause,
             MenuKey = args.Key == VirtualKey.Application,
 
@@ -350,6 +381,8 @@ internal sealed class WindowsKeyHandler : IPlatformKeyHandler, IDisposable
 
         keyEvent.Character = character;
         keyEvent.FunctionKey = functionKey;
+        keyEvent.Text = eventType == Core.Models.KeyboardEventType.KeyDown
+            ? WindowsKeyboardText.Translate((uint)args.Key, args.KeyStatus.ScanCode) : string.Empty;
 
 
         _onKeyPressed?.Invoke(keyEvent);
@@ -405,6 +438,7 @@ internal sealed class WindowsKeyHandler : IPlatformKeyHandler, IDisposable
 
     private sealed class WindowSubscription(Microsoft.UI.Xaml.Window window)
     {
+        public long Id { get; } = KeyboardWindowIdentity.Get(window);
         public Microsoft.UI.Xaml.Window Window { get; } = window;
         public Microsoft.UI.Xaml.UIElement? SubscribedContent { get; set; }
         public FrameworkElement? UnloadedContent { get; set; }

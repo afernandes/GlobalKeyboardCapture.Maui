@@ -32,7 +32,6 @@ internal sealed partial class WindowsGlobalHotkeyService :
     private readonly nuint _subclassId;
     private Microsoft.UI.Xaml.Window? _activeWindow;
     private nint _windowHandle;
-    private int _nextRegistrationId;
     private long _nextVersion;
     private bool _isDisposed;
 
@@ -65,6 +64,7 @@ internal sealed partial class WindowsGlobalHotkeyService :
 
     public IDisposable RegisterHotkey(KeyGesture gesture, Action action, bool suppressRepeat = true)
     {
+        VerifyThreadAccess();
         ArgumentNullException.ThrowIfNull(action);
         var (virtualKey, modifiers) = MapGesture(gesture);
         if (suppressRepeat)
@@ -100,9 +100,14 @@ internal sealed partial class WindowsGlobalHotkeyService :
                 return new GlobalHotkeyRegistrationToken(this, gesture, existing.Version);
             }
 
-            var nativeId = checked(++_nextRegistrationId);
+            var nativeId = GlobalAddAtom($"GKC-{Guid.NewGuid():N}");
+            if (nativeId == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
             if (!RegisterHotKey(_windowHandle, nativeId, modifiers, virtualKey))
-                throw CreateRegistrationException(gesture, Marshal.GetLastWin32Error());
+            {
+                var error = Marshal.GetLastWin32Error();
+                GlobalDeleteAtom(nativeId);
+                throw CreateRegistrationException(gesture, error);
+            }
 
             var registration = new Registration(
                 nativeId,
@@ -125,6 +130,7 @@ internal sealed partial class WindowsGlobalHotkeyService :
 
     public bool UnregisterHotkey(KeyGesture gesture)
     {
+        VerifyThreadAccess();
         lock (_lockObject)
         {
             if (_isDisposed || !_registrations.Remove(gesture, out var registration))
@@ -133,21 +139,23 @@ internal sealed partial class WindowsGlobalHotkeyService :
             _registrationsById.Remove(registration.NativeId);
             if (_windowHandle != 0)
                 UnregisterHotKey(_windowHandle, registration.NativeId);
+            GlobalDeleteAtom((ushort)registration.NativeId);
             return true;
         }
     }
 
     public void ClearHotkeys()
     {
+        VerifyThreadAccess();
         lock (_lockObject)
         {
             if (_isDisposed)
                 return;
 
-            if (_windowHandle != 0)
+            foreach (var registration in _registrations.Values)
             {
-                foreach (var registration in _registrations.Values)
-                    UnregisterHotKey(_windowHandle, registration.NativeId);
+                if (_windowHandle != 0) UnregisterHotKey(_windowHandle, registration.NativeId);
+                GlobalDeleteAtom((ushort)registration.NativeId);
             }
 
             _registrations.Clear();
@@ -278,6 +286,12 @@ internal sealed partial class WindowsGlobalHotkeyService :
 
     private void UnregisterHotkey(KeyGesture gesture, long version)
     {
+        if (_activeWindow is { } window && !window.DispatcherQueue.HasThreadAccess)
+        {
+            if (!window.DispatcherQueue.TryEnqueue(() => UnregisterHotkey(gesture, version)))
+                _logger.LogWarning("Window dispatcher rejected hotkey token disposal; window teardown will release it");
+            return;
+        }
         lock (_lockObject)
         {
             if (!_registrations.TryGetValue(gesture, out var registration)
@@ -290,6 +304,7 @@ internal sealed partial class WindowsGlobalHotkeyService :
             _registrationsById.Remove(registration.NativeId);
             if (_windowHandle != 0)
                 UnregisterHotKey(_windowHandle, registration.NativeId);
+            GlobalDeleteAtom((ushort)registration.NativeId);
         }
     }
 
@@ -381,6 +396,18 @@ internal sealed partial class WindowsGlobalHotkeyService :
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
     }
+
+    private void VerifyThreadAccess()
+    {
+        if (_activeWindow is { } window && !window.DispatcherQueue.HasThreadAccess)
+            throw new InvalidOperationException("Global hotkeys must be changed on the owning window's UI thread. Use RegisterHotkeyAsync with that window's dispatcher.");
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GlobalAddAtomW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    private static partial ushort GlobalAddAtom(string name);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial ushort GlobalDeleteAtom(ushort atom);
 
     public void Dispose()
     {

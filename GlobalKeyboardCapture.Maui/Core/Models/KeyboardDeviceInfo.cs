@@ -28,6 +28,9 @@ public sealed record KeyboardDeviceInfo
     /// <summary>Gets the native device identifier.</summary>
     public int Id { get; }
 
+    /// <summary>Local connection generation, or zero when unavailable.</summary>
+    public long ConnectionId { get; init; }
+
     /// <summary>Gets the platform-provided display name.</summary>
     public string? Name { get; }
 

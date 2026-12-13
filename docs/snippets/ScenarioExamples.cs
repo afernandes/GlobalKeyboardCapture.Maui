@@ -1,5 +1,6 @@
 ﻿using GlobalKeyboardCapture.Maui.Configuration;
 using GlobalKeyboardCapture.Maui.Core.Interfaces;
+using GlobalKeyboardCapture.Maui.Core.Execution;
 using GlobalKeyboardCapture.Maui.Core.Models;
 using GlobalKeyboardCapture.Maui.Core.Services;
 using GlobalKeyboardCapture.Maui.Handlers;
@@ -91,4 +92,9 @@ internal static class ScenarioExamples
 
     public static string MeterName => KeyboardMetrics.MeterName;
     #endregion
+
+    public static IDisposable RegisterNumericConfirm(HotkeyHandler hotkeys, Action confirm) =>
+        hotkeys.RegisterHotkey(new KeyBinding(KeyGesture.Parse("Ctrl+Enter"), KeyLocation.Numpad), confirm);
+
+    public static KeyboardRecorder CreatePrivateRecorder() => new(capacity: 128);
 }

@@ -86,7 +86,7 @@ public readonly record struct KeyGesture
     public KeyGesture(char character, KeyModifiers modifiers = KeyModifiers.None)
     {
         ValidateModifiers(modifiers);
-        if (char.IsControl(character))
+        if (char.IsControl(character) || char.IsSurrogate(character))
             throw new ArgumentOutOfRangeException(nameof(character), "A gesture character cannot be a control character.");
 
         if (character == ' ')
@@ -109,7 +109,7 @@ public readonly record struct KeyGesture
     public KeyGesture(KeyboardKey key, KeyModifiers modifiers = KeyModifiers.None)
     {
         ValidateModifiers(modifiers);
-        if (key is KeyboardKey.None or KeyboardKey.Character)
+        if (!Enum.IsDefined(key) || key is KeyboardKey.None or KeyboardKey.Character)
             throw new ArgumentOutOfRangeException(nameof(key), "Use the character constructor for character gestures.");
 
         Key = key;
@@ -202,7 +202,11 @@ public readonly record struct KeyGesture
             return false;
 
         var key = keyEvent.Key;
-        if (key == KeyboardKey.None)
+        if (!Enum.IsDefined(key) || key == KeyboardKey.None)
+            return false;
+
+        if (key == KeyboardKey.Character &&
+            (keyEvent.Character is not char character || char.IsControl(character) || char.IsSurrogate(character)))
             return false;
 
         gesture = key == KeyboardKey.Character && keyEvent.Character.HasValue
@@ -324,7 +328,7 @@ public readonly record struct KeyGesture
             character = '-';
             return true;
         }
-        if (token.Length == 1 && !char.IsControl(token[0]))
+        if (token.Length == 1 && !char.IsControl(token[0]) && !char.IsSurrogate(token[0]))
         {
             key = KeyboardKey.Character;
             character = token[0];

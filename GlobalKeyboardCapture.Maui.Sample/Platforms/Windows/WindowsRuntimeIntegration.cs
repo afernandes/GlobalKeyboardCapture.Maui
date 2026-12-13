@@ -21,7 +21,7 @@ internal static class WindowsRuntimeIntegration
     private const byte VK_F9 = 0x78;
     private const byte VK_F10 = 0x79;
     private const byte VK_F11 = 0x7A;
-    private const byte VK_F12 = 0x7B;
+    private const byte VK_F6 = 0x75;
 
     private static int _started;
     private static int _nativePreviewKeyDownCount;
@@ -105,16 +105,16 @@ internal static class WindowsRuntimeIntegration
 
             var globalInvocationCount = 0;
             var globalRegistration = globalHotkeys.RegisterHotkey(
-                "Ctrl+Alt+F12",
+                "Ctrl+Alt+F6",
                 () => Interlocked.Increment(ref globalInvocationCount));
             await FocusAsync(firstNativeWindow, replacementButton);
-            await SendGlobalKeyAsync(VK_F12, VK_CONTROL, VK_MENU);
+            await SendGlobalKeyAsync(VK_F6, VK_CONTROL, VK_MENU);
             await WaitUntilAsync(
                 () => Volatile.Read(ref globalInvocationCount) == 1,
                 "WM_HOTKEY dispatch");
 
             globalRegistration.Dispose();
-            await SendGlobalKeyAsync(VK_F12, VK_CONTROL, VK_MENU);
+            await SendGlobalKeyAsync(VK_F6, VK_CONTROL, VK_MENU);
             await Task.Delay(300);
             if (Volatile.Read(ref globalInvocationCount) != 1)
                 throw new InvalidOperationException("Global hotkey fired after unregistration.");

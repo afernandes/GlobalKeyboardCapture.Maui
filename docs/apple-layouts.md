@@ -31,3 +31,5 @@ Chame `Clear()` quando o aplicativo detectar mudança de layout. Entradas com co
 ## Validação
 
 Os testes neutros cobrem precedência, fallback, caracteres inválidos e exemplos de pontuação US/ABNT2/ISO. A aceitação final exige iPad e Mac físicos: altere o layout do sistema, pressione as mesmas posições físicas e confirme o caractere normalizado e o `NativeKeyCode` no stream diagnóstico.
+
+Inclua primeira tecla antes do preenchimento do cache, mudança de layout, Caps Lock já ativo ao conectar, dead keys e composição IME. O cache/fallback não comprova esses cenários e não representa uma fonte completa de texto composto. `Text` é separado do gesto canônico; não use a serialização de hotkeys como substituto de texto. Diagnósticos detalhados exigem consentimento e `IncludeSensitiveDiagnosticData = true` na configuração inicial.

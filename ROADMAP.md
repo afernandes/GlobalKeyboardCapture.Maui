@@ -1,12 +1,66 @@
 # Roadmap — GlobalKeyboardCapture.Maui
 
-> Última atualização: **24 de agosto de 2026**. O [PR #7](https://github.com/afernandes/GlobalKeyboardCapture.Maui/pull/7) foi mergeado em `main`. O lote atual está na branch `codex/complete-roadmap` e no [PR #8](https://github.com/afernandes/GlobalKeyboardCapture.Maui/pull/8).
+## Estabilização da auditoria de 9 de setembro de 2026
+
+### Continuação de 11 de setembro de 2026
+
+- Implementado: interfaces segregadas `IKeyboardCaptureStateProvider` e `IKeyboardBindingInspector`, sobre o mesmo singleton do pipeline; contrato principal preservado.
+- Implementado: exemplo de página do README compilado pelo sample, com teste de igualdade entre documentação e fonte.
+- Implementado: testes de 1.000 ciclos de views/scopes/suspensão e 100 ciclos de fila saturada com cancelamento. Não equivalem a análise de heap ou bancada nativa.
+- Validação desta continuação: **277 testes neutros e 3 testes contra assembly real aprovados**; biblioteca/sample Release Android, Windows, iOS e Mac Catalyst sem avisos/erros. Android com trimming/AOT; Apple compilado no Windows, sem execução em hardware Apple. DocFX sem avisos/erros.
+- Decisão documentada: configuração inicial permanece estática; registros, scopes e suspensão são dinâmicos. Ver `docs/public-contracts.md`.
+- Consulta remota em 11/09: último CI de `main` aprovado ainda corresponde a `f051e043bf6158f2e7e4a45ed5c55d57d6347f4c`, não ao diff local. Runs recentes do device farm estão `skipped`; listagem de repository variables retornou vazia.
+- Pendente externo: novo CI após envio autorizado das alterações, bootstrap revisado de benchmarks, configuração Firebase/NuGet e hardware Android/Apple. Nenhum desses gates foi marcado concluído.
+- Evolução P2, ainda não implementada: métricas específicas de profundidade/espera da fila e diagnóstico guiado no sample. Features posteriores: bindings configuráveis e perfis persistidos. Não ampliar plataformas ou IME nesta estabilização.
+
+Esta seção prevalece sobre os estados históricos abaixo. O PR #8 foi integrado;
+os itens 1, 10, 11, 12 e 13 foram reabertos pela auditoria. Testes anteriores verdes
+não comprovam os novos cenários nem substituem validação física.
+
+| Ordem | Entrega | Estado | Critério de aceite |
+|---:|---|---|---|
+| A1 | Descarte resiliente e publicação retomável | Código pronto; release externo pendente | Regressão de cancelamento aprovada; workflow com API key, retomada e baseline fail-closed |
+| A2 | Texto Unicode e sessões independentes de scanner | Validado automaticamente | Dois dispositivos intercalados, Shift, espaço, Unicode e assinante com falha |
+| A3 | Sequências sobrepostas e cancelamento de sessão | Validado automaticamente | AB/ABC/ABCD, AAB/AAAB, timeout, suspensão e troca de origem |
+| A4 | Execução assíncrona limitada e ordenada | Validado automaticamente | Fila por registro, rejeição da entrada excedente, ordem e cancelamento |
+| A5 | Contratos tipados e localização nativa | Testes aprovados; bancada pendente | Try sem exceções; PrintScreen, Enter numérico e binding por localização |
+| A6 | Dispatcher, erros, capacidades e diagnóstico seguro | Validado automaticamente | Fila de UI testável, erro observável, payload omitido por padrão |
+| A7 | Conflitos e replay | Validado automaticamente | Registro sem substituição, colisões por localização, replay opt-in e recusa de conteúdo redigido |
+| A8 | Consumidor real, benchmarks e artefatos | Validado localmente; CI externo pendente | 2 testes contra assembly real, publish Android arm64 do pacote local com trim/AOT, 10 benchmarks e testes da política |
+| A9 | Documentação, sample e validação final | Validado localmente | 274 testes neutros, exemplos compilados, builds e guia de migração; sem commit/publicação remota |
+| A10 | Hardware, Apple, Firebase e publicação real | Ambiente externo | Bancada USB/Bluetooth, layouts, CI remoto e credenciais autorizadas |
+
+Não publicar, criar tags ou declarar A10 concluído apenas com testes locais.
+
+### Evidência local desta auditoria
+
+- `dotnet test --project GlobalKeyboardCapture.Maui.Tests/GlobalKeyboardCapture.Maui.Tests.csproj -c Release`: **274 aprovados**, zero falhas/ignorados.
+- `dotnet test --project GlobalKeyboardCapture.Maui.ConsumerTests/GlobalKeyboardCapture.Maui.ConsumerTests.csproj -c Release`: **2 aprovados**, referenciando o assembly real, sem fontes vinculadas.
+- Biblioteca e sample: builds Release Android, Windows, iOS e Mac Catalyst. Builds Apple neste host verificam compilação; não significam execução em Apple hardware.
+- Pacote final local: `2.0.0-audit.20260909.3`, quatro TFMs. O sample Android arm64 foi publicado com trimming/AOT e `PackageSmokeVersion`; o assets confirmou `type=package`, não ProjectReference.
+- **10 benchmarks ShortRun executados** em `BenchmarkDotNet.Artifacts/audit-final-20260909/results`. Métricas desabilitadas/habilitadas: 32/32 B por operação. Listener ativo e sequência aninhada têm cenários próprios.
+- Política de benchmark: bootstrap, baseline compatível, rejeição de regressão de tempo/alocação, ambiente diferente e baseline obrigatório ausente testados. A comparação histórica com o host anterior não foi declarada aprovada: runtime/OS mudaram.
+- YAML dos workflows analisado; scripts PowerShell e política testados; formatação dos arquivos editados e `git diff --check` verificados.
+- A alteração preexistente de versão do Visual Studio na solução foi preservada. O novo ConsumerTests é executável pelo comando acima e pelo CI sem reescrever a solução do usuário.
+- Revisão documental: README e guias alinhados a ownership de handlers, privacidade, filas limitadas, scanners por origem, sequências, métricas e retomada de release. Site DocFX com referência de API gerado localmente sem warnings/erros; recursos Unreleased não são apresentados como confirmação de publicação.
+
+### Aceite externo ainda obrigatório
+
+1. CI remoto com estas alterações (não disparado sem commit/PR solicitado).
+2. Teclado USB/Bluetooth e scanner físico, entradas simultâneas, NumLock, Shift, layouts e reconnect.
+3. Apple: validar primeira tecla, troca de layout, CapsLock inicial e composição; translator/cache/fallback não equivale a uma fonte nativa de texto IME.
+4. Firebase/WIF e Trusted Publisher configurados e testados nas contas externas.
+5. Aprovação do ambiente de release e CI verde para o SHA exato antes de qualquer publicação.
+
+> Atualização: **9 de setembro de 2026**. O PR #8 foi integrado. As correções desta auditoria estão locais na branch `codex/complete-roadmap`; nenhum novo PR ou release foi criado nesta etapa.
 
 Este arquivo é o painel de execução da linha 2.x. Os números são estáveis e devem ser citados em issues, commits e pull requests. Um item só muda para ✅ quando o critério de aceite possui evidência; implementação pronta que depende de hardware, credenciais ou publicação permanece explícita.
 
 ## Resposta direta sobre o item 12
 
-Sim. O item 12, **Sequências avançadas**, está implementado e coberto por testes.
+O item 12 está implementado, mas foi reaberto pela auditoria. A3 corrige arbitragem
+de três prefixos, sobreposição repetida, expiração sem nova tecla e cancelamento
+de ações pendentes. A nova suíte cobre esses cenários; aceite físico continua separado.
 
 Foram entregues prefixos compartilhados, `SequenceOverlapPolicy` (`ExecuteImmediately`, `PreferLongest` e `RejectAmbiguous`), cancelamento explícito, snapshot imutável, evento de progresso, timers testáveis, sample e documentação. O checklist completo está na seção 12.
 
@@ -18,7 +72,7 @@ Foram entregues prefixos compartilhados, `SequenceOverlapPolicy` (`ExecuteImmedi
 - ⏳ **Sequenciado** — não há código pendente agora, mas a ativação depende de outro item;
 - **P0** bloqueia o release; **P1** protege a linha 2.x; **P2** evolui produto/DX; **P3** depende de demanda comprovada.
 
-## Resumo atual
+## Resumo histórico anterior à auditoria (ver A1–A10 para execução atual)
 
 | Estado | Quantidade | Itens |
 |---|---:|---|
@@ -29,12 +83,14 @@ Foram entregues prefixos compartilhados, `SequenceOverlapPolicy` (`ExecuteImmedi
 
 ## Próximas ações, na ordem
 
-1. Mergear o PR #8 e confirmar o primeiro deploy do Pages, que já está habilitado no repositório (item 14).
-2. Executar a bancada Android e os testes Apple com hardware físico, incluindo layouts não US (itens 3, 4 e 6).
-3. Configurar Workload Identity/Firebase e NuGet Trusted Publishing nas contas externas (itens 8 e 10).
-4. Somente com os gates P0 aprovados, publicar 2.0.0 (item 5); a publicação passa a ser o baseline automático da compatibilidade de API (item 9).
+1. Revisar o diff desta auditoria e executar CI remoto quando um novo PR for solicitado.
+2. Executar bancada Android/Windows/Apple: Shift, espaços, layouts, F1–F12,
+   Enter numérico, duas origens, desconexão e recriação de Activity.
+3. Configurar/validar Firebase e NuGet Trusted Publishing nas contas externas.
+4. Revisar o bootstrap dos benchmarks quando mudar CPU, runtime ou sistema operacional.
+5. Publicar somente após os gates externos. Não mover tags nem sobrescrever versões existentes.
 
-## Painel priorizado
+## Painel histórico dos itens originais
 
 | # | Pri. | Estado | Item | Engenharia entregue | Pendência objetiva |
 |---:|:---:|:---:|---|---|---|

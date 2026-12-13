@@ -2,6 +2,8 @@
 
 Instale o pacote e configure as duas partes obrigatórias no `MauiProgram.cs`: lifecycle nativo e serviços.
 
+Este guia descreve o código da linha 2.x, inclusive alterações em **Unreleased**. A versão abaixo é a versão-alvo do projeto, não uma confirmação de publicação no NuGet. Confira o changelog da versão efetivamente instalada; para validar código ainda não publicado, use o ProjectReference do sample.
+
 ```xml
 <PackageReference Include="GlobalKeyboardCapture.Maui" Version="2.0.0" />
 ```
@@ -21,6 +23,8 @@ builder.Services.AddKeyboardHandling(options =>
 ```
 
 Injete `IKeyHandlerService`, crie um scope no ciclo de vida da página e registre os handlers necessários. Descarte o scope em `OnDisappearing`; todos os tokens pertencentes a ele serão removidos de forma idempotente.
+
+Injete também `KeyboardHandlerFactory` e crie os handlers da página com `CreateBarcodeHandler()`, `CreateHotkeyHandler()` ou `CreateSequenceHandler()`. O chamador é proprietário dessas instâncias; o scope controla somente seus registros. Remova subscriptions e trabalho pendente ao sair e descarte os handlers no encerramento definitivo, não a cada saída se a mesma página será reutilizada. Não compartilhe handlers stateful entre scopes independentes.
 
 ```csharp
 _scope = keyHandlerService.CreateScope("Checkout");

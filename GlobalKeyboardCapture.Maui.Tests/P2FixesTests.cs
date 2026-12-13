@@ -84,7 +84,7 @@ public class P2FixesTests
             time.Advance(TimeSpan.FromMilliseconds(10));
         }
         Action firstEnter = () => handler.HandleKey(new KeyEventArgs { EnterKey = true });
-        firstEnter.Should().Throw<InvalidOperationException>();
+        firstEnter.Should().NotThrow("subscriber failures are reported without breaking input");
 
         // Second scan: subscriber no longer throws; result must be "XYZ" only,
         // not "ABCXYZ" (which would prove the buffer wasn't cleared).

@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
   id-token: write
   attestations: write
   artifact-metadata: write
@@ -51,6 +52,15 @@ jobs:
       - name: Install MAUI workloads
         run: dotnet workload install maui --ignore-failed-sources
 
+      - name: Require successful CI for the exact tagged commit
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $runs = gh run list --workflow ci.yml --branch main --commit $env:GITHUB_SHA --status success --limit 1 --json databaseId | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect release CI evidence.' }
+          if ($runs.Count -eq 0) { throw 'The exact tagged commit has no successful main CI run.' }
+
       - name: Restore and test
         run: |
           dotnet restore GlobalKeyboardCapture.Maui.Tests/GlobalKeyboardCapture.Maui.Tests.csproj
@@ -67,6 +77,7 @@ jobs:
             "available=true" >> $env:GITHUB_OUTPUT
           }
           catch {
+            if ([int]$_.Exception.Response.StatusCode -ne 404) { throw }
             "available=false" >> $env:GITHUB_OUTPUT
           }
 
@@ -84,6 +95,24 @@ jobs:
           New-Item -ItemType Directory -Path release -Force | Out-Null
           Copy-Item GlobalKeyboardCapture.Maui/bin/Release/*.nupkg release/
           Copy-Item GlobalKeyboardCapture.Maui/bin/Release/*.snupkg release/
+
+      - name: Verify immutable package on retry
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.value }}'
+          $uri = "https://api.nuget.org/v3-flatcontainer/globalkeyboardcapture.maui/$version/globalkeyboardcapture.maui.$version.nupkg"
+          $publishedPath = Join-Path $env:RUNNER_TEMP "published-$version.nupkg"
+          try {
+            Invoke-WebRequest -Uri $uri -OutFile $publishedPath
+          } catch {
+            if ([int]$_.Exception.Response.StatusCode -eq 404) { exit 0 }
+            throw
+          }
+          $publishedHash = (Get-FileHash -LiteralPath $publishedPath -Algorithm SHA256).Hash
+          $localHash = (Get-FileHash -LiteralPath "release/GlobalKeyboardCapture.Maui.$version.nupkg" -Algorithm SHA256).Hash
+          if ($publishedHash -ne $localHash) {
+            throw 'NuGet already contains different bytes for this version. Do not replace release evidence or move the tag.'
+          }
 
       - name: Restore pinned SBOM tool
         run: dotnet tool restore
@@ -144,6 +173,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
+          $existing = gh release list --limit 100 --json tagName,isDraft | ConvertFrom-Json |
+            Where-Object tagName -eq $env:GITHUB_REF_NAME
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect existing releases.' }
+          if ($existing -and -not $existing.isDraft) {
+            throw 'This release is already public; do not replace immutable release artifacts.'
+          }
+          if (-not $existing) {
           gh release create $env:GITHUB_REF_NAME `
             release/*.nupkg `
             release/*.snupkg `
@@ -153,6 +189,11 @@ jobs:
             --verify-tag `
             --generate-notes `
             --title "GlobalKeyboardCapture.Maui ${{ steps.version.outputs.value }}"
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot create draft release.' }
+          } else {
+            gh release upload $env:GITHUB_REF_NAME release/*.nupkg release/*.snupkg release/*.json release/SHA256SUMS --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot update draft release artifacts.' }
+          }
 
       - name: Exchange OIDC token for NuGet credential
         id: nuget-login
@@ -167,6 +208,7 @@ jobs:
         run: |
           dotnet nuget push release/GlobalKeyboardCapture.Maui.${{ steps.version.outputs.value }}.nupkg `
             --source https://api.nuget.org/v3/index.json `
+            --api-key "$env:NUGET_API_KEY" `
             --skip-duplicate
 
       - name: Wait for NuGet indexing and smoke-test restore
@@ -188,10 +230,10 @@ jobs:
           if (-not $available) {
             throw "NuGet package $version was not indexed within five minutes."
           }
-          $smokePath = Join-Path $env:RUNNER_TEMP 'gkc-package-smoke'
-          dotnet new maui -n PackageSmoke -o $smokePath --no-restore
-          dotnet add "$smokePath/PackageSmoke.csproj" package GlobalKeyboardCapture.Maui --version $version
-          dotnet restore "$smokePath/PackageSmoke.csproj"
+          dotnet publish GlobalKeyboardCapture.Maui.Sample/GlobalKeyboardCapture.Maui.Sample.csproj `
+            -c Release -f net10.0-android -p:PackageSmokeVersion=$version `
+            -p:PublishTrimmed=true --disable-build-servers
+          if ($LASTEXITCODE -ne 0) { throw 'Published-package consumer failed.' }
 
       - name: Publish GitHub Release
         env:

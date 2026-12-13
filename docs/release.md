@@ -11,19 +11,27 @@ Cadastre uma policy de **Trusted Publishing** na conta `AndersonN` com estes val
 - workflow: `release.yml`;
 - environment: `release`.
 
-O GitHub environment `release` já está criado e exige aprovação do mantenedor `afernandes` antes da publicação. Não é necessário armazenar uma API key de longa duração.
+Confirme no GitHub que o environment `release` existe e exige a aprovação do mantenedor antes da publicação. O estado remoto e a policy do NuGet precisam ser verificados pelo mantenedor; a configuração no código não comprova sua disponibilidade. Não é necessário armazenar uma API key de longa duração.
 
 ## Ordem segura
 
 1. concluir as validações físicas indicadas no `ROADMAP.md`;
-2. aprovar e mergear o PR em `main`;
-3. atualizar `CurrentVersion`, changelog e `PublicApiBaselineVersion` quando aplicável;
-4. aguardar todos os checks do commit de `main`;
+2. atualizar `CurrentVersion`, changelog e `PublicApiBaselineVersion` quando aplicável, no PR;
+3. aprovar e mergear o PR em `main`;
+4. aguardar todos os checks: o workflow exige uma execução bem-sucedida de `ci.yml` em `main` para o SHA exato da tag;
 5. criar e enviar a tag correspondente;
 6. aprovar o environment `release`;
 7. acompanhar a criação do draft, publicação no NuGet, smoke test e publicação final do GitHub Release.
 
-O workflow gera `.nupkg`, `.snupkg`, SBOM SPDX 2.2, `SHA256SUMS`, provenance SLSA e attestation do SBOM. O GitHub Release permanece em draft até o pacote aparecer no flat container do NuGet e ser restaurado em um app MAUI novo.
+O workflow gera `.nupkg`, `.snupkg`, SBOM SPDX 2.2, `SHA256SUMS`, provenance SLSA e attestation do SBOM. O GitHub Release permanece em draft até o pacote aparecer no flat container do NuGet e o sample real ser publicado para Android com trimming usando `PackageSmokeVersion` como PackageReference, sem ProjectReference da biblioteca. Restore isolado não satisfaz esse gate.
+
+## Falhas e retomada
+
+Baseline de API ausente só é aceito em HTTP 404; falhas de rede/autorização não significam ausência. Corrija a causa antes de tentar novamente.
+
+Se a versão já estiver publicada, o retry compara o SHA-256 do pacote remoto com o pacote local. Divergência bloqueia a retomada. Não mova a tag, sobrescreva artefatos publicados nem tente substituir uma versão NuGet. Investigue a divergência e, se houver mudança de conteúdo, prepare uma nova versão por PR.
+
+Um draft existente pode ser atualizado; uma release já pública é recusada. Falhas posteriores à publicação no NuGet não desfazem o pacote: corrija o gate e retome apenas quando a identidade dos artefatos estiver preservada. Publicar o consumidor não substitui validação física nem execução Apple. Os gates externos continuam no [roadmap do repositório](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/main/ROADMAP.md).
 
 ## Decisão sobre assinatura
 

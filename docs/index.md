@@ -14,3 +14,5 @@ O pipeline normal é **app-wide**: recebe teclas enquanto uma janela do aplicati
 | Mac Catalyst | Sim | F1–F20 | Observacional; não impede a propagação Apple |
 
 Comece em [Primeiros passos](getting-started.md), consulte os guias por cenário e use a <xref:GlobalKeyboardCapture.Maui> para os contratos completos.
+
+Esta documentação acompanha o código 2.x e pode incluir recursos ainda em **Unreleased**. Verifique a versão instalada antes de copiar exemplos. Os [contratos de estabilização](audit-stabilization.md) detalham texto nativo, filas assíncronas, diagnóstico seguro, gravação/replay e migração. A [release](release.md) depende de gates locais e externos; compilação não equivale a validação física.

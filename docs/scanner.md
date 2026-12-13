@@ -6,4 +6,22 @@ Um scanner keyboard-wedge se apresenta como teclado. Configure framing, velocida
 
 Use `ScanCompleted` quando precisar de profile, valor bruto, duração e `KeyboardDeviceInfo`. `BarcodeScanned` mantém o evento textual compatível com a linha 1.x.
 
-O buffer possui limite máximo e é reiniciado em fluxo inválido. Valide em hardware real porque firmware, terminadores e `DeviceId` variam por fabricante e conexão USB/Bluetooth.
+## Texto, framing e limites
+
+`KeyEventArgs.Text` preserva texto nativo, caixa e Unicode. `null` permite fallback para `Character`/Space; string vazia significa que a tecla não produziu texto. Shift e espaço são aceitos; Ctrl, Alt e Windows/Meta são rejeitados, inclusive combinações AltGr expostas como Ctrl/Alt. Não presuma suporte a composição IME ou framing gerado com modificadores de controle.
+
+Prefixos e sufixos são textos literais: `"STX"` representa três letras, não o caractere de controle STX. Configure o protocolo realmente emitido pelo scanner. Perfis são copiados na construção do handler; alterar a configuração depois não modifica uma leitura ativa.
+
+Tamanhos são medidos em unidades UTF-16 (`string.Length`), não em grafemas. Após overflow, o restante do frame é descartado até terminador, timeout ou reset. Isso evita aceitar o final de uma leitura truncada como outro código válido.
+
+## Dispositivos e perfis simultâneos
+
+Cada combinação de plataforma, janela, dispositivo e conexão possui buffers independentes por perfil. Há no máximo 64 sessões por handler; sessões inativas/expiradas podem ceder espaço, mas uma leitura ativa não é desalojada para admitir outra origem. Eventos sem identificação compartilham uma sessão por plataforma e janela.
+
+Um terminador limpa apenas os perfis aplicáveis que o reconhecem; pode ser texto para outro perfil. Se vários perfis completarem uma leitura no mesmo evento, vence o primeiro configurado que a validar.
+
+## Eventos e lifecycle
+
+`ScanCompleted` e `BarcodeScanned` são síncronos. Agende mudanças de UI com `MainThread.BeginInvokeOnMainThread`; para I/O demorado, encaminhe o resultado para um fluxo assíncrono controlado. Falhas de assinantes são isoladas e reportadas em `Execution.Failed`. Evite assinantes `async void`, cujas exceções após um `await` não podem ser isoladas pela chamada síncrona.
+
+Remova subscriptions ao sair da tela. `ResetInput()` cancela buffers; o serviço também reseta handlers ao suspender/desativar/remover registros. Valide em hardware real porque firmware, terminadores e `DeviceId` variam por fabricante e conexão USB/Bluetooth.

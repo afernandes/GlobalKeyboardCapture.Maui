@@ -28,7 +28,7 @@ O APK de teste em `eng/android-device-tests`:
 - injeta `12345` seguido de Enter e confirma o scanner keyboard-wedge;
 - publica resultado, logcat, vídeo e demais diagnostics do Firebase como artifact por 30 dias.
 
-Uma nova tentativa é permitida para classificar flake de infraestrutura. Falha repetida mantém o workflow vermelho e exige inspeção dos artifacts; não deve ser silenciada por baseline.
+Uma nova tentativa é permitida para classificar flake de infraestrutura. Falha repetida mantém o workflow vermelho e exige inspeção dos artifacts; não deve ser silenciada por baseline. Coleta e upload usam etapas `always()` para preservar evidência mesmo quando o teste falha; erros de infraestrutura ainda podem impedir a disponibilidade dos arquivos.
 
 ## Bancada de periféricos
 
