@@ -11,6 +11,38 @@ namespace GlobalKeyboardCapture.Maui.Tests;
 
 public sealed class ScannerProtocolTests
 {
+    [Theory]
+    [InlineData(10, true)]
+    [InlineData(90, false)]
+    [InlineData(160, false)]
+    public void HandleKey_BufferedNativeEvents_UsesActualInputIntervals(int intervalMs, bool accepted)
+    {
+        var profile = new BarcodeScannerProfile("burst")
+        {
+            MinLength = 5,
+            InterCharacterTimeout = TimeSpan.FromMilliseconds(150),
+            MaxAverageInterCharacterDelay = TimeSpan.FromMilliseconds(80)
+        };
+        using var scanner = new BarcodeHandler(new KeyHandlerOptions { BarcodeProfiles = { profile } });
+        var frequency = TimeProvider.System.TimestampFrequency;
+        var start = TimeProvider.System.GetTimestamp() - frequency * 2;
+        BarcodeScanResult? result = null;
+        scanner.ScanCompleted += (_, scan) => result = scan;
+        for (int i = 0; i < 5; i++)
+        {
+            var key = new KeyEventArgs { Character = (char)('1' + i), InputTimestamp = start + i * intervalMs * frequency / 1000 };
+            scanner.HandleKey(key);
+            Assert.Null(key.CreateSnapshot().InputTimestamp);
+        }
+        scanner.HandleKey(new KeyEventArgs { Key = KeyboardKey.Enter, InputTimestamp = start + 5 * intervalMs * frequency / 1000 });
+        Assert.Equal(accepted, result is not null);
+        if (accepted)
+        {
+            Assert.Equal("12345", result!.Value);
+            Assert.Equal(TimeSpan.FromMilliseconds(4 * intervalMs), result.Duration);
+        }
+    }
+
     [Fact]
     public void HandleKey_ShiftedTerminator_UsesLayoutText()
     {

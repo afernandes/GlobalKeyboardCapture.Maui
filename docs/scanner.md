@@ -14,6 +14,8 @@ Prefixos e sufixos são textos literais: `"STX"` representa três letras, não o
 
 Tamanhos são medidos em unidades UTF-16 (`string.Length`), não em grafemas. Após overflow, o restante do frame é descartado até terminador, timeout ou reset. Isso evita aceitar o final de uma leitura truncada como outro código válido.
 
+No Android, o scanner com relógio padrão mede os intervalos pelo horário nativo de cada tecla. Assim, atrasos da interface não simulam pausas do leitor. Eventos sem horário nativo, replay e relógios personalizados usam o instante de processamento.
+
 ## Dispositivos e perfis simultâneos
 
 Cada combinação de plataforma, janela, dispositivo e conexão possui buffers independentes por perfil. Há no máximo 64 sessões por handler; sessões inativas/expiradas podem ceder espaço, mas uma leitura ativa não é desalojada para admitir outra origem. Eventos sem identificação compartilham uma sessão por plataforma e janela.

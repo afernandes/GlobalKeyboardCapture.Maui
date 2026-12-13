@@ -134,7 +134,8 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IResettableKeyHan
         if (key.EventType != KeyboardEventType.KeyDown || key.ControlKey || key.AltKey || key.WindowsKey)
             return;
 
-        var timestamp = _timeProvider.GetTimestamp();
+        var timestamp = ReferenceEquals(_timeProvider, TimeProvider.System) && key.InputTimestamp is long captured
+            ? captured : _timeProvider.GetTimestamp();
         var identity = (key.Platform, key.WindowId, key.Device?.Id, key.Device?.ConnectionId ?? 0);
         if (!_deviceStates.TryGetValue(identity, out var states))
         {

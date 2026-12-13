@@ -22,6 +22,10 @@ internal sealed class AndroidKeyHandler : IPlatformKeyHandler, IDisposable
     private Action<KeyEventArgs>? _onKeyPressed;
     private Action<KeyboardDiagnosticEventArgs>? _onDiagnostic;
     private long _windowId;
+    private long _inputEpoch;
+
+    private static long ToTimestamp(long milliseconds) =>
+        (long)((Int128)milliseconds * TimeProvider.System.TimestampFrequency / 1000);
     private Activity? _activity;
     private IWindowCallback? _originalDispatcher;
     private KeyEventCallback? _installedCallback;
@@ -130,6 +134,9 @@ internal sealed class AndroidKeyHandler : IPlatformKeyHandler, IDisposable
 
             _activity = currentActivity;
             _windowId = KeyboardWindowIdentity.Get(currentActivity);
+            // Android KeyEvent.EventTime uses uptime milliseconds. Anchor once per attachment
+            // so the speed filter measures the reader even when the main looper is busy.
+            _inputEpoch = TimeProvider.System.GetTimestamp() - ToTimestamp(Android.OS.SystemClock.UptimeMillis());
             _originalDispatcher = _activity.Window.Callback;
             _installedCallback = new KeyEventCallback(this, _activity.Window.Callback!);
             _activity.Window.Callback = _installedCallback;
@@ -204,6 +211,7 @@ internal sealed class AndroidKeyHandler : IPlatformKeyHandler, IDisposable
         var keyEvent = new KeyEventArgs
         {
             WindowId = _windowId,
+            InputTimestamp = e.EventTime > 0 ? _inputEpoch + ToTimestamp(e.EventTime) : null,
             FocusKind = _options.FocusPolicy == KeyboardFocusPolicy.Always
                 ? KeyboardFocusKind.Unknown : GetFocusKind(_activity?.CurrentFocus),
             Platform = KeyboardPlatform.Android,
