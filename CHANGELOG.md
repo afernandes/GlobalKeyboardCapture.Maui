@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-13
+
 ### Capture reliability and workflows
 
 - Track retiring workers before invoking cancellation, skip removed registrations and reuse dispatch snapshots.
@@ -85,7 +87,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - Initial Windows and Android keyboard capture, hotkey, and barcode-scanner support.
 
-[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.0.0
 [1.0.2]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v1.0.2
 [1.0.1]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v1.0.1
 [1.0.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v1.0.0
