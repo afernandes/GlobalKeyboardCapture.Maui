@@ -9,6 +9,10 @@ namespace GlobalKeyboardCapture.Maui.Core.Services;
 /// </summary>
 public static class KeyboardMetrics
 {
+    /// <summary>Histogram for actual scheduled consumer callback duration.</summary>
+    public const string ActionDurationInstrument = "keyboard.actions.duration";
+    /// <summary>Counter for failed consumer callbacks.</summary>
+    public const string ActionErrorsInstrument = "keyboard.actions.errors";
     /// <summary>The <see cref="Meter"/> name exposed to metric listeners.</summary>
     public const string MeterName = "GlobalKeyboardCapture.Maui";
 
@@ -37,6 +41,11 @@ public static class KeyboardMetrics
 internal static class KeyboardMetricsRecorder
 {
     private static readonly Meter Meter = new(KeyboardMetrics.MeterName);
+    private static readonly Histogram<long> ActionDuration = Meter.CreateHistogram<long>(KeyboardMetrics.ActionDurationInstrument, "ns");
+    private static readonly Counter<long> ActionErrors = Meter.CreateCounter<long>(KeyboardMetrics.ActionErrorsInstrument, "{error}");
+
+    public static void RecordActionDuration(long started) => ActionDuration.Record((long)Stopwatch.GetElapsedTime(started).TotalNanoseconds);
+    public static void RecordActionError() => ActionErrors.Add(1);
     private static readonly Counter<long> EventsReceived =
         Meter.CreateCounter<long>(KeyboardMetrics.EventsReceivedInstrument, "{event}");
     private static readonly Counter<long> EventsDispatched =

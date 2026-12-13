@@ -38,10 +38,11 @@ internal sealed class AppleKeyHandler : IPlatformKeyHandler, IDisposable
 
     public AppleKeyHandler(KeyHandlerOptions options)
     {
-        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _options = options?.Snapshot() ?? throw new ArgumentNullException(nameof(options));
     }
 
     public bool SupportsMultiplePlatformViews => true;
+    public Core.Execution.KeyboardCapabilities Capabilities { get; } = new() { MaximumFunctionKey = 20 };
 
     public void ConfigureHandler(Action<KeyEventArgs> onKeyPressed)
     {
@@ -192,7 +193,10 @@ internal sealed class AppleKeyHandler : IPlatformKeyHandler, IDisposable
         };
 
         if (mapping.Key == KeyboardKey.Character)
+        {
             keyEvent.Character = mapping.Character;
+            keyEvent.Text = pressed ? mapping.Character?.ToString() : string.Empty;
+        }
         else if (mapping.Key != KeyboardKey.None)
             keyEvent.Key = mapping.Key;
 

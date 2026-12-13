@@ -1,17 +1,55 @@
 ﻿using System.Runtime.CompilerServices;
 using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
+using GlobalKeyboardCapture.Maui.Core.Execution;
 
 namespace GlobalKeyboardCapture.Maui.Handlers;
 
 /// <summary>
 /// Dispatches normalized key gestures to actions on the MAUI main thread.
 /// </summary>
-public sealed class HotkeyHandler : IKeyHandler
+public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBindingProvider
 {
+    /// <summary>Gets or initializes the UI scheduler and callback error reporter.</summary>
+    public KeyboardActionDispatcher Execution { get; init; } = new();
+    private long _inputGeneration;
+
+    /// <inheritdoc/>
+    public void ResetInput()
+    {
+        lock (_hotkeysLock)
+        {
+            Interlocked.Increment(ref _inputGeneration);
+            foreach (var item in _hotkeys.Values) item.Async?.Reset();
+        }
+    }
+
+    /// <summary>Registers an MVVM command. Disabled commands pass through unless explicitly consumed.</summary>
+    public IDisposable RegisterCommand(string gesture, System.Windows.Input.ICommand command,
+        object? parameter = null, bool consumeWhenDisabled = false)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return RegisterCore(ParseGesture(gesture, nameof(gesture)), () =>
+        {
+            if (command.CanExecute(parameter)) command.Execute(parameter);
+        }, consumeWhenDisabled ? null : () => command.CanExecute(parameter), null);
+    }
+
+    /// <summary>Schedules async work on the configured dispatcher. Dispose the token to cancel pending work.</summary>
+    public IDisposable RegisterHotkeyAsync(string gesture, Func<CancellationToken, Task> action,
+        KeyboardConcurrencyPolicy policy = KeyboardConcurrencyPolicy.IgnoreWhileRunning, int capacity = 32)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (!Enum.IsDefined(policy)) throw new ArgumentOutOfRangeException(nameof(policy));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        var asyncAction = new AsyncHotkey(action, policy, capacity, Execution);
+        return RegisterCore(ParseGesture(gesture, nameof(gesture)), asyncAction.Invoke, null, asyncAction);
+    }
+
     private const int INITIAL_HOTKEY_CAPACITY = 16;
 
     private readonly Dictionary<KeyGesture, HotkeyRegistration> _hotkeys = new(INITIAL_HOTKEY_CAPACITY);
+    private readonly Dictionary<KeyBinding, HotkeyRegistration> _locatedHotkeys = [];
     private readonly object _hotkeysLock = new();
     private long _nextRegistrationId;
 
@@ -24,7 +62,7 @@ public sealed class HotkeyHandler : IKeyHandler
         {
             lock (_hotkeysLock)
             {
-                return _hotkeys.Count;
+                return _hotkeys.Count + _locatedHotkeys.Count;
             }
         }
     }
@@ -38,9 +76,62 @@ public sealed class HotkeyHandler : IKeyHandler
         {
             lock (_hotkeysLock)
             {
-                return _hotkeys.Keys.ToArray();
+                return _hotkeys.Keys.Concat(_locatedHotkeys.Keys.Select(key => key.Gesture)).Distinct().ToArray();
             }
         }
+    }
+
+    /// <summary>Gets a detached snapshot including location-specific bindings.</summary>
+    public IReadOnlyList<KeyBinding> RegisteredBindings
+    {
+        get
+        {
+            lock (_hotkeysLock)
+                return _hotkeys.Keys.Select(key => new KeyBinding(key)).Concat(_locatedHotkeys.Keys).ToArray();
+        }
+    }
+
+    /// <summary>Reports bindings that can match the same gesture and physical location.</summary>
+    public IReadOnlyList<KeyBinding> GetConflicts(KeyBinding binding) =>
+        RegisteredBindings.Where(existing => existing.Overlaps(binding)).ToArray();
+
+    /// <summary>Registers a location-aware binding. Specific locations take precedence over location-independent bindings.</summary>
+    public IDisposable RegisterHotkey(KeyBinding binding, Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        if (binding.Gesture.Key == KeyboardKey.None) throw new ArgumentException("Empty binding.", nameof(binding));
+        if (binding.Location is null) return RegisterHotkey(binding.Gesture, action);
+        lock (_hotkeysLock)
+        {
+            var registration = new HotkeyRegistration(++_nextRegistrationId, action);
+            _locatedHotkeys[binding] = registration;
+            return new KeyboardRegistrationToken(() =>
+            {
+                lock (_hotkeysLock)
+                    if (_locatedHotkeys.TryGetValue(binding, out var current) && current.Id == registration.Id)
+                        _locatedHotkeys.Remove(binding);
+            });
+        }
+    }
+
+    /// <summary>Registers only when no overlapping binding exists; leaves existing registrations unchanged on conflict.</summary>
+    public bool TryRegisterHotkey(KeyBinding binding, Action action, out IDisposable? registration)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        lock (_hotkeysLock)
+        {
+            registration = null;
+            if (GetConflicts(binding).Count > 0) return false;
+            registration = RegisterHotkey(binding, action);
+            return true;
+        }
+    }
+
+    /// <summary>Removes an exact location-aware binding.</summary>
+    public bool UnregisterHotkey(KeyBinding binding)
+    {
+        lock (_hotkeysLock)
+            return binding.Location.HasValue ? _locatedHotkeys.Remove(binding) : UnregisterHotkey(binding.Gesture);
     }
 
     /// <summary>
@@ -90,7 +181,10 @@ public sealed class HotkeyHandler : IKeyHandler
     /// Registers a typed gesture and returns an idempotent token that removes exactly
     /// that registration when disposed.
     /// </summary>
-    public IDisposable RegisterHotkey(KeyGesture hotKey, Action action)
+    public IDisposable RegisterHotkey(KeyGesture hotKey, Action action) =>
+        RegisterCore(hotKey, action, null, null);
+
+    private IDisposable RegisterCore(KeyGesture hotKey, Action action, Func<bool>? enabled, AsyncHotkey? asyncAction)
     {
         ArgumentNullException.ThrowIfNull(action);
         if (hotKey.Key == KeyboardKey.None)
@@ -98,7 +192,8 @@ public sealed class HotkeyHandler : IKeyHandler
 
         lock (_hotkeysLock)
         {
-            var registration = new HotkeyRegistration(++_nextRegistrationId, action);
+            if (_hotkeys.TryGetValue(hotKey, out var previous)) previous.Async?.Reset();
+            var registration = new HotkeyRegistration(++_nextRegistrationId, action, enabled, asyncAction);
             _hotkeys[hotKey] = registration;
             return new HotkeyRegistrationToken(this, hotKey, registration.Id);
         }
@@ -129,7 +224,9 @@ public sealed class HotkeyHandler : IKeyHandler
     {
         lock (_hotkeysLock)
         {
-            return _hotkeys.Remove(hotKey);
+            if (!_hotkeys.Remove(hotKey, out var removed)) return false;
+            removed.Async?.Reset();
+            return true;
         }
     }
 
@@ -140,7 +237,9 @@ public sealed class HotkeyHandler : IKeyHandler
     {
         lock (_hotkeysLock)
         {
+            ResetInput();
             _hotkeys.Clear();
+            _locatedHotkeys.Clear();
         }
     }
 
@@ -151,18 +250,37 @@ public sealed class HotkeyHandler : IKeyHandler
         if (!KeyGesture.TryFromEvent(key, out var gesture))
             return;
 
+        Func<bool>? enabled = null;
         Action? action = null;
+        long registrationId = 0;
+        var generation = Interlocked.Read(ref _inputGeneration);
+        var binding = new KeyBinding(gesture, key.Location);
         lock (_hotkeysLock)
         {
-            if (_hotkeys.TryGetValue(gesture, out var registration))
+            if (_locatedHotkeys.TryGetValue(binding, out var registration) || _hotkeys.TryGetValue(gesture, out registration))
+            {
                 action = registration.Action;
+                enabled = registration.Enabled;
+                registrationId = registration.Id;
+            }
         }
 
-        if (action is null)
+        if (action is null || enabled?.Invoke() == false)
             return;
 
-        MainThread.BeginInvokeOnMainThread(() => InvokeSafely(action));
+        Schedule(action, binding, gesture, registrationId, generation);
         key.Handled = true;
+    }
+
+    private void Schedule(Action action, KeyBinding binding, KeyGesture gesture, long registrationId, long generation)
+    {
+        Execution.Dispatch(action, "HotkeyAction", () =>
+        {
+            lock (_hotkeysLock)
+                return generation == _inputGeneration &&
+                    (_locatedHotkeys.TryGetValue(binding, out var current) || _hotkeys.TryGetValue(gesture, out current))
+                    && current.Id == registrationId;
+        });
     }
 
     /// <inheritdoc />
@@ -185,29 +303,16 @@ public sealed class HotkeyHandler : IKeyHandler
         }
     }
 
-    private static void InvokeSafely(Action action)
-    {
-        try
-        {
-            action();
-        }
-        catch (Exception exception)
-        {
-            // User actions run outside input-thread dispatch and must not crash the UI loop.
-            System.Diagnostics.Debug.WriteLine($"[GlobalKeyboardCapture] Hotkey action threw: {exception}");
-        }
-    }
-
     private void UnregisterHotkey(KeyGesture gesture, long registrationId)
     {
         lock (_hotkeysLock)
         {
             if (_hotkeys.TryGetValue(gesture, out var current) && current.Id == registrationId)
-                _hotkeys.Remove(gesture);
+                UnregisterHotkey(gesture);
         }
     }
 
-    private sealed record HotkeyRegistration(long Id, Action Action);
+    private sealed record HotkeyRegistration(long Id, Action Action, Func<bool>? Enabled = null, AsyncHotkey? Async = null);
 
     private sealed class HotkeyRegistrationToken : IDisposable
     {

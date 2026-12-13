@@ -4,6 +4,15 @@
 /// </summary>
 public class KeyHandlerOptions
 {
+    /// <summary>Focus filtering for the application pipeline. Defaults to always.</summary>
+    public Core.Execution.KeyboardFocusPolicy FocusPolicy { get; set; }
+
+    internal KeyHandlerOptions Snapshot() => (KeyHandlerOptions)MemberwiseClone();
+    /// <summary>Maximum queued events per async registration. Full queues reject the newest event; native input never waits.</summary>
+    public int AsyncQueueCapacity { get; set; } = 256;
+
+    /// <summary>Includes key content and native codes in diagnostics. Enable only with explicit user consent.</summary>
+    public bool IncludeSensitiveDiagnosticData { get; set; }
     /// <summary>
     /// Gets or sets how built-in <see cref="Handlers.KeySequenceHandler"/> instances
     /// resolve a complete sequence that is also a prefix of a longer sequence.

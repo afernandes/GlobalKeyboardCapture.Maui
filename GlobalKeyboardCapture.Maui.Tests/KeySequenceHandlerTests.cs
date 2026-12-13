@@ -179,7 +179,7 @@ public sealed class KeySequenceHandlerTests
 
         handler.HandleKey(Key("A"));
         handler.HandleKey(Key("B"));
-        time.ActiveTimerCount.Should().Be(1);
+        time.ActiveTimerCount.Should().Be(2, "partial progress expires independently of deferred completion");
         time.Advance(TimeSpan.FromMilliseconds(101));
 
         invocations.Should().Be(1);

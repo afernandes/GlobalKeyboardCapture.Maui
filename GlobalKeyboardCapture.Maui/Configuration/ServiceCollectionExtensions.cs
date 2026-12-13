@@ -1,5 +1,6 @@
 ﻿using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Services;
+using GlobalKeyboardCapture.Maui.Core.Execution;
 using GlobalKeyboardCapture.Maui.Handlers;
 
 namespace GlobalKeyboardCapture.Maui.Configuration;
@@ -19,11 +20,21 @@ public static class ServiceCollectionExtensions
         configure?.Invoke(options);
 
         services.AddSingleton(options);
-        services.AddSingleton<IKeyHandlerService, KeyHandlerService>();
-        services.AddTransient<BarcodeHandler>();
-        services.AddTransient<HotkeyHandler>();
-        services.AddTransient(provider => new KeySequenceHandler(
-            provider.GetRequiredService<KeyHandlerOptions>().SequenceOverlapPolicy));
+        services.AddSingleton<KeyboardHandlerFactory>();
+        services.AddSingleton<KeyHandlerService>();
+        services.AddSingleton<IKeyHandlerService>(provider => provider.GetRequiredService<KeyHandlerService>());
+        services.AddSingleton<IKeyboardCaptureStateProvider>(provider => provider.GetRequiredService<KeyHandlerService>());
+        services.AddSingleton<IKeyboardBindingInspector>(provider => provider.GetRequiredService<KeyHandlerService>());
+        services.AddTransient(provider => provider.GetRequiredService<KeyboardHandlerFactory>().CreateBarcodeHandler());
+        services.AddTransient(provider => provider.GetRequiredService<KeyboardHandlerFactory>().CreateHotkeyHandler());
+        services.AddTransient(provider => provider.GetRequiredService<KeyboardHandlerFactory>().CreateSequenceHandler());
+
+#if ANDROID
+        services.AddSingleton<AndroidKeyboardMonitor>();
+        services.AddSingleton<IKeyboardDeviceService>(provider => provider.GetRequiredService<AndroidKeyboardMonitor>().Registry);
+#else
+        services.AddSingleton<IKeyboardDeviceService>(_ => new KeyboardDeviceRegistry());
+#endif
 
 #if WINDOWS
         services.AddSingleton<IPlatformKeyHandler, WindowsKeyHandler>();

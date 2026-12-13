@@ -88,6 +88,12 @@ jobs:
             --num-flaky-test-attempts=1 \
             --results-bucket='${{ vars.FIREBASE_RESULTS_BUCKET }}' \
             --results-dir="$results_dir"
+
+      - name: Collect physical-device diagnostics
+        if: always()
+        shell: bash
+        run: |
+          results_dir="gkc/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           mkdir -p firebase-results
           gcloud storage cp --recursive \
             "${{ vars.FIREBASE_RESULTS_BUCKET }}/$results_dir/**" \

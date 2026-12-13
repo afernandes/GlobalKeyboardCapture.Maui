@@ -2,6 +2,8 @@
   href: index.md
 - name: Primeiros passos
   href: getting-started.md
+- name: Captura por tela, comandos e protocolos
+  href: capture-workflows.md
 - name: Hotkeys
   href: hotkeys.md
 - name: Scanner keyboard-wedge
@@ -28,3 +30,7 @@
   href: release.md
 - name: API
   href: api/
+- name: Contratos públicos e configuração
+  href: public-contracts.md
+- name: Estabilização e migração
+  href: audit-stabilization.md

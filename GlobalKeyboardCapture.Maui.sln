@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.13.35507.96
+# Visual Studio Version 18
+VisualStudioVersion = 18.8.11912.234 insiders
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GlobalKeyboardCapture.Maui.Sample", "GlobalKeyboardCapture.Maui.Sample\GlobalKeyboardCapture.Maui.Sample.csproj", "{88A631D6-7389-4423-ADFD-D4AA2439C4B4}"
 EndProject

@@ -4,6 +4,30 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-13
+
+### Capture reliability and workflows
+
+- Track retiring workers before invoking cancellation, skip removed registrations and reuse dispatch snapshots.
+- Preserve completed sequence actions when the input source changes and notify observers of cleared progress.
+- Add window filters, page and focus control, MVVM command bindings and five async hotkey concurrency policies.
+- Resolve scanner terminators from layout text, isolate windows and connections, support start sentinels, compound delimiters, fixed lengths and content-free rejections.
+- Monitor Android keyboard connections and metadata changes through the injectable device service.
+
+### Audit stabilization
+
+- Expose capture state and binding inspection through segregated injectable interfaces sharing the pipeline singleton, without adding requirements to `IKeyHandlerService`.
+- Compile the README page example with the sample, enforce documentation/source parity, and stress repeated lifecycle and saturated-queue shutdown.
+
+- Preserve independent scanner sessions, shifted text, spaces and Unicode payloads.
+- Correct longest-sequence arbitration, repeated prefixes, idle expiry and lifecycle cancellation.
+- Bound and serialize async registrations; isolate cancellation failures and support awaited shutdown.
+- Add location-aware bindings, conflict queries, injected UI dispatch, callback error reporting and bounded opt-in replay.
+- Redact diagnostic content by default; expose attachment/capability snapshots.
+- Correct Windows PrintScreen/numpad Enter and use native text translation; validate global-hotkey thread affinity and allocate unique native IDs.
+- Add tests against the actual assembly, caller-owned handler factory, publication consumer validation and historical benchmark gates.
+- Behavioral changes: `IsCapturing` requires attachment; invalid key assignment preserves previous state; subscriber exceptions are reported instead of escaping input dispatch.
+
 ### Added
 
 - .NET MAUI 10 targets for Android, Windows, iOS, and Mac Catalyst.
@@ -63,7 +87,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - Initial Windows and Android keyboard capture, hotkey, and barcode-scanner support.
 
-[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.0.0
 [1.0.2]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v1.0.2
 [1.0.1]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v1.0.1
 [1.0.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v1.0.0

@@ -1,8 +1,8 @@
-﻿using System.Collections.Concurrent;
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using Android.Content;
 using Android.Views;
 using GlobalKeyboardCapture.Maui.Configuration;
+using GlobalKeyboardCapture.Maui.Core.Execution;
 using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
 using GlobalKeyboardCapture.Maui.Platforms.Android;
@@ -17,10 +17,15 @@ internal sealed class AndroidKeyHandler : IPlatformKeyHandler, IDisposable
     private const KeyEventActions KEY_ACTION_DOWN = KeyEventActions.Down;
 
     private readonly object _lockObject = new();
-    private readonly ConcurrentDictionary<int, KeyboardDeviceInfo> _deviceCache = new();
+    private readonly KeyboardDeviceRegistry _devices = new();
     private readonly KeyHandlerOptions _options;
     private Action<KeyEventArgs>? _onKeyPressed;
     private Action<KeyboardDiagnosticEventArgs>? _onDiagnostic;
+    private long _windowId;
+    private long _inputEpoch;
+
+    private static long ToTimestamp(long milliseconds) =>
+        (long)((Int128)milliseconds * TimeProvider.System.TimestampFrequency / 1000);
     private Activity? _activity;
     private IWindowCallback? _originalDispatcher;
     private KeyEventCallback? _installedCallback;
@@ -28,15 +33,27 @@ internal sealed class AndroidKeyHandler : IPlatformKeyHandler, IDisposable
     private bool _isDisposed;
 
     public bool SupportsMultiplePlatformViews => false;
+    public Core.Execution.KeyboardCapabilities Capabilities { get; } = new()
+    {
+        CanSuppressNativeInput = true,
+        HasNativeText = true,
+        HasDeviceIdentity = true,
+        MaximumFunctionKey = 12
+    };
 
     public AndroidKeyHandler()
         : this(new KeyHandlerOptions())
     {
     }
 
+    public AndroidKeyHandler(KeyHandlerOptions options, AndroidKeyboardMonitor monitor) : this(options)
+    {
+        _devices = monitor.Registry;
+    }
+
     public AndroidKeyHandler(KeyHandlerOptions options)
     {
-        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _options = options?.Snapshot() ?? throw new ArgumentNullException(nameof(options));
     }
 
     public void ConfigureHandler(Action<Core.Models.KeyEventArgs> onKeyPressed)
@@ -116,6 +133,10 @@ internal sealed class AndroidKeyHandler : IPlatformKeyHandler, IDisposable
             RestoreOriginalDispatcher();
 
             _activity = currentActivity;
+            _windowId = KeyboardWindowIdentity.Get(currentActivity);
+            // Android KeyEvent.EventTime uses uptime milliseconds. Anchor once per attachment
+            // so the speed filter measures the reader even when the main looper is busy.
+            _inputEpoch = TimeProvider.System.GetTimestamp() - ToTimestamp(Android.OS.SystemClock.UptimeMillis());
             _originalDispatcher = _activity.Window.Callback;
             _installedCallback = new KeyEventCallback(this, _activity.Window.Callback!);
             _activity.Window.Callback = _installedCallback;
@@ -189,6 +210,10 @@ internal sealed class AndroidKeyHandler : IPlatformKeyHandler, IDisposable
     {
         var keyEvent = new KeyEventArgs
         {
+            WindowId = _windowId,
+            InputTimestamp = e.EventTime > 0 ? _inputEpoch + ToTimestamp(e.EventTime) : null,
+            FocusKind = _options.FocusPolicy == KeyboardFocusPolicy.Always
+                ? KeyboardFocusKind.Unknown : GetFocusKind(_activity?.CurrentFocus),
             Platform = KeyboardPlatform.Android,
             EventType = e.Action == KEY_ACTION_DOWN
                 ? KeyboardEventType.KeyDown
@@ -283,8 +308,24 @@ internal sealed class AndroidKeyHandler : IPlatformKeyHandler, IDisposable
         if (keyEvent.FunctionKey == null)
         {
             keyEvent.Character = KeyboardHelper.ToChar(e.DisplayLabel);
+            var unicode = e.UnicodeChar;
+            keyEvent.Text = System.Text.Rune.IsValid(unicode) && unicode != 0
+                ? char.ConvertFromUtf32(unicode)
+                : string.Empty;
         }
 
+    }
+
+    private static KeyboardFocusKind GetFocusKind(NativeView? view)
+    {
+        if (view is not Android.Widget.EditText editor)
+            return view is null ? KeyboardFocusKind.Unknown : KeyboardFocusKind.Other;
+
+        var type = (int)editor.InputType;
+        // Android InputType class and variation bits, excluding keyboard flags.
+        return editor.TransformationMethod is Android.Text.Method.PasswordTransformationMethod
+            || (type & 0xfff) is 0x081 or 0x091 or 0x0e1 or 0x012
+            ? KeyboardFocusKind.Password : KeyboardFocusKind.Text;
     }
 
     private KeyboardDeviceInfo? GetDeviceInfo(KeyEvent keyEvent)
@@ -292,16 +333,7 @@ internal sealed class AndroidKeyHandler : IPlatformKeyHandler, IDisposable
         if (keyEvent.DeviceId < 0)
             return null;
 
-        return _deviceCache.GetOrAdd(keyEvent.DeviceId, static (_, nativeEvent) =>
-        {
-            var device = nativeEvent.Device;
-            return new KeyboardDeviceInfo(
-                nativeEvent.DeviceId,
-                device?.Name,
-                device?.IsVirtual ?? false,
-                OperatingSystem.IsAndroidVersionAtLeast(29) && device?.IsExternal == true,
-                device?.Descriptor);
-        }, keyEvent);
+        return _devices.Find(keyEvent.DeviceId) ?? AndroidKeyboardMonitor.Describe(keyEvent.DeviceId, keyEvent.Device);
     }
 
     private void ReportDiagnostic(

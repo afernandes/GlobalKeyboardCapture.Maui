@@ -60,7 +60,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
-	  <ProjectReference Include="..\GlobalKeyboardCapture.Maui\GlobalKeyboardCapture.Maui.csproj" />
+	  <ProjectReference Include="..\GlobalKeyboardCapture.Maui\GlobalKeyboardCapture.Maui.csproj" Condition="'$(PackageSmokeVersion)' == ''" />
+      <PackageReference Include="GlobalKeyboardCapture.Maui" Version="$(PackageSmokeVersion)" Condition="'$(PackageSmokeVersion)' != ''" />
 	</ItemGroup>
 
+    <ItemGroup>
+        <Compile Include="../docs/snippets/CheckoutPage.cs" Link="Documentation/CheckoutPage.cs" />
+    </ItemGroup>
 </Project>

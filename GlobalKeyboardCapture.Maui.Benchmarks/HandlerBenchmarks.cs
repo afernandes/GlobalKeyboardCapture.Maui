@@ -1,4 +1,4 @@
-using BenchmarkDotNet.Attributes;
+﻿using BenchmarkDotNet.Attributes;
 using GlobalKeyboardCapture.Maui.Configuration;
 using GlobalKeyboardCapture.Maui.Core.Models;
 using GlobalKeyboardCapture.Maui.Handlers;
@@ -16,6 +16,7 @@ public class HandlerBenchmarks
         ControlKey = true
     };
     private readonly KeyEventArgs _scannerCharacter = new() { Character = '1' };
+    private readonly KeyEventArgs _terminator = new() { Key = KeyboardKey.Enter };
 
     public HandlerBenchmarks()
     {
@@ -26,5 +27,27 @@ public class HandlerBenchmarks
     public void HotkeyLookup() => _hotkeyHandler.HandleKey(_hotkey);
 
     [Benchmark]
-    public void ScannerBuffering() => _barcodeHandler.HandleKey(_scannerCharacter);
+    public void HotkeyMiss() => _hotkeyHandler.HandleKey(_scannerCharacter);
+
+    [Benchmark]
+    public void ScannerBuffering()
+    {
+        _barcodeHandler.ResetInput();
+        for (var index = 0; index < 12; index++) _barcodeHandler.HandleKey(_scannerCharacter);
+    }
+
+    [Benchmark]
+    public void ScannerCompleteRead()
+    {
+        ScannerBuffering();
+        _barcodeHandler.HandleKey(_terminator);
+    }
+
+    [Benchmark]
+    public void ScannerOverflow()
+    {
+        _barcodeHandler.ResetInput();
+        for (var index = 0; index < 4097; index++) _barcodeHandler.HandleKey(_scannerCharacter);
+        _barcodeHandler.HandleKey(_terminator);
+    }
 }

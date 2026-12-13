@@ -34,6 +34,8 @@ namespace GlobalKeyboardCapture.Maui.Sample
                 options.SequenceOverlapPolicy =
                     global::GlobalKeyboardCapture.Maui.Core.Models.SequenceOverlapPolicy.PreferLongest;
                 options.EnableDiagnostics = true;
+                // This dedicated diagnostic sample intentionally displays key content; do not use with secrets.
+                options.IncludeSensitiveDiagnosticData = true;
                 options.CaptureKeyUp = true;
                 options.AllowKeyRepeat = false;
                 options.BarcodeProfiles.Add(new BarcodeScannerProfile("Retail")

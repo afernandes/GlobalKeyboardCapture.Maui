@@ -2,11 +2,17 @@ name: Benchmarks
 
 on:
   workflow_dispatch:
+    inputs:
+      bootstrap_baseline:
+        description: 'Create a reviewed baseline after a runtime/CPU/OS or benchmark contract change'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 3 * * 1'
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: benchmarks-${{ github.ref }}
@@ -27,12 +33,38 @@ jobs:
       - name: Restore benchmarks
         run: dotnet restore GlobalKeyboardCapture.Maui.Benchmarks/GlobalKeyboardCapture.Maui.Benchmarks.csproj
 
+      - name: Test benchmark policy
+        shell: pwsh
+        run: ./eng/benchmarks/Test-BenchmarkPolicy.ps1
+
       - name: Run short benchmark suite
         run: dotnet run --project GlobalKeyboardCapture.Maui.Benchmarks/GlobalKeyboardCapture.Maui.Benchmarks.csproj -c Release --no-restore -- --filter '*' --job short --exporters json markdown
 
       - name: Validate benchmark policy
         shell: pwsh
-        run: ./eng/benchmarks/Validate-BenchmarkResults.ps1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOOTSTRAP_BASELINE: ${{ inputs.bootstrap_baseline }}
+        run: |
+          if ($env:BOOTSTRAP_BASELINE -eq 'true') {
+            Write-Warning 'Explicitly requested baseline bootstrap; no historical comparison will run.'
+            ./eng/benchmarks/Validate-BenchmarkResults.ps1
+            exit 0
+          }
+          $previous = gh run list --workflow benchmarks.yml --branch $env:GITHUB_REF_NAME --status success --limit 1 --json databaseId | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect historical benchmark evidence.' }
+          if ($previous.Count -gt 0) {
+            gh run download $previous[0].databaseId --name benchmark-results --dir historical-benchmarks
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot download the historical baseline.' }
+            $baseline = Get-ChildItem historical-benchmarks -Recurse -Filter validated-baseline.json | Select-Object -First 1
+            if ($baseline) {
+              ./eng/benchmarks/Validate-BenchmarkResults.ps1 -BaselinePath $baseline.FullName -RequireBaseline
+            } else {
+              throw 'Previous evidence has no validated baseline. A reviewed bootstrap is required.'
+            }
+          } else {
+            ./eng/benchmarks/Validate-BenchmarkResults.ps1
+          }
 
       - name: Upload benchmark evidence
         if: always()

@@ -3,6 +3,8 @@
 /// <summary>Defines the native keyboard-source adapter used by the dispatch service.</summary>
 public interface IPlatformKeyHandler
 {
+    /// <summary>Gets conservative native capabilities. Custom adapters should override supported values.</summary>
+    Execution.KeyboardCapabilities Capabilities => new();
     /// <summary>Gets whether this adapter can attach to multiple native views concurrently.</summary>
     bool SupportsMultiplePlatformViews { get; }
 

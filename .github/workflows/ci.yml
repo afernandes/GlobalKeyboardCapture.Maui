@@ -97,6 +97,11 @@ jobs:
       - name: Build sample
         run: dotnet build GlobalKeyboardCapture.Maui.Sample/GlobalKeyboardCapture.Maui.Sample.csproj -c Release -f ${{ matrix.tfm }} ${{ matrix.sample_runtime_args }} -p:TargetFrameworks=${{ matrix.tfm }}
 
+      - name: Test actual library assembly
+        if: matrix.name == 'Windows'
+        timeout-minutes: 8
+        run: dotnet test --project GlobalKeyboardCapture.Maui.ConsumerTests/GlobalKeyboardCapture.Maui.ConsumerTests.csproj -c Release -p:LibraryTargetFramework=${{ matrix.tfm }}
+
   android-integration:
     name: Android key integration
     runs-on: ubuntu-latest
@@ -254,6 +259,7 @@ jobs:
             "version=$baseline" >> $env:GITHUB_OUTPUT
           }
           catch {
+            if ([int]$_.Exception.Response.StatusCode -ne 404) { throw }
             "available=false" >> $env:GITHUB_OUTPUT
             "Package baseline $baseline is not published yet; structural package validation remains enabled."
           }

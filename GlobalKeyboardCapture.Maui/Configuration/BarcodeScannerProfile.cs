@@ -29,6 +29,18 @@ public sealed class BarcodeScannerProfile
     /// <summary>Gets or sets the maximum raw scan length.</summary>
     public int MaxLength { get; set; } = 4096;
 
+    /// <summary>Optional start sentinel excluded from the payload. Input before it is ignored.</summary>
+    public char? StartCharacter { get; set; }
+
+    /// <summary>Optional exact end delimiter, replacing key and character terminators, e.g. CRLF.</summary>
+    public string? EndDelimiter { get; set; }
+
+    /// <summary>Complete after this many raw UTF-16 units, if configured.</summary>
+    public int? FixedLength { get; set; }
+
+    /// <summary>Optional case-insensitive device descriptor filter.</summary>
+    public string? DeviceDescriptor { get; set; }
+
     /// <summary>Gets the logical keys that terminate a scan.</summary>
     public ISet<KeyboardKey> TerminatorKeys { get; } = new HashSet<KeyboardKey>();
 

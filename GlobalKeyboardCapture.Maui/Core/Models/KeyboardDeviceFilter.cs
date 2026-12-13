@@ -26,6 +26,9 @@ public sealed record KeyboardDeviceFilter
         Platform = platform;
     }
 
+    /// <summary>Optional process-local window identifier.</summary>
+    public long? WindowId { get; init; }
+
     /// <summary>Gets the exact native device identifier to accept.</summary>
     public int? DeviceId { get; }
 
@@ -47,6 +50,9 @@ public sealed record KeyboardDeviceFilter
     public bool Matches(KeyEventArgs key)
     {
         ArgumentNullException.ThrowIfNull(key);
+
+        if (WindowId.HasValue && WindowId.Value != key.WindowId)
+            return false;
 
         if (Platform.HasValue && key.Platform != Platform.Value)
             return false;

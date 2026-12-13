@@ -6,7 +6,10 @@ import static org.junit.Assert.assertTrue;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.os.SystemClock;
 import android.util.Log;
+import android.view.InputDevice;
+import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -44,6 +47,8 @@ public final class KeyboardCaptureDeviceTest {
         waitForTextContaining(device, "location=Numpad");
         Log.i(TAG, "PASS NumpadEnter");
 
+        scrollAndWaitForText(device, "No completed scan yet.");
+        device.waitForIdle();
         int[] barcodeKeys = new int[] {
             KeyEvent.KEYCODE_1,
             KeyEvent.KEYCODE_2,
@@ -52,10 +57,27 @@ public final class KeyboardCaptureDeviceTest {
             KeyEvent.KEYCODE_5,
             KeyEvent.KEYCODE_ENTER
         };
-        assertTrue("Barcode key sequence could not be injected.",
-            device.pressKeyCodes(barcodeKeys));
-        scrollAndWaitForText(device, "12345");
+        // A keyboard wedge sends a burst of independent presses. Waiting for the UI
+        // after each key can exceed the real scanner profile on a busy emulator.
+        // Model a completed 10 ms/character scan in the platform uptime clock.
+        // Binder latency on the emulator must not define the test input speed.
+        long eventTime = SystemClock.uptimeMillis() - barcodeKeys.length * 10L;
+        for (int keyCode : barcodeKeys) {
+            injectScannerKey(instrumentation, eventTime, keyCode, KeyEvent.ACTION_DOWN);
+            injectScannerKey(instrumentation, eventTime, keyCode, KeyEvent.ACTION_UP);
+            eventTime += 10L;
+        }
+        waitForText(device, "12345");
         Log.i(TAG, "PASS KeyboardWedgeScanner");
+    }
+
+    private static void injectScannerKey(
+            Instrumentation instrumentation, long downTime, int keyCode, int action) {
+        KeyEvent event = new KeyEvent(
+            downTime, downTime + (action == KeyEvent.ACTION_UP ? 1L : 0L), action, keyCode, 0, 0,
+            KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD);
+        assertTrue("Scanner key injection failed for " + keyCode + " action " + action,
+            instrumentation.getUiAutomation().injectInputEvent(event, false));
     }
 
     private static void launchSample(Context context, UiDevice device) {

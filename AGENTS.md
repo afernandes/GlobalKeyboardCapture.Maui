@@ -10,6 +10,8 @@ The solution contains three projects:
 - `GlobalKeyboardCapture.Maui.Sample/` — diagnostic consumer app for all four targets.
 - `GlobalKeyboardCapture.Maui.Tests/` — platform-neutral xUnit v3 tests using Microsoft.Testing.Platform.
 
+Additional projects outside the solution: `GlobalKeyboardCapture.Maui.ConsumerTests/` validates the real library assembly on Windows; `GlobalKeyboardCapture.Maui.Benchmarks/` measures hot-path timing and allocations. Run these explicitly when relevant.
+
 The active 2.x line uses .NET MAUI 10. The .NET MAUI 8 compatibility-maintenance line is preserved on `codex/net8-maintenance-1.x`; do not add 2.x features to that branch. `global.json` pins SDK 10.0.400. The package version is `CurrentVersion` in the library project.
 
 ## Build and validation commands

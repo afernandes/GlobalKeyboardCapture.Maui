@@ -1,6 +1,8 @@
 param(
     [string]$ArtifactsPath = "BenchmarkDotNet.Artifacts/results",
-    [string]$PolicyPath = "GlobalKeyboardCapture.Maui.Benchmarks/benchmark-policy.json"
+    [string]$PolicyPath = "GlobalKeyboardCapture.Maui.Benchmarks/benchmark-policy.json",
+    [string]$BaselinePath,
+    [switch]$RequireBaseline
 )
 
 $ErrorActionPreference = "Stop"
@@ -12,8 +14,10 @@ if ($reports.Count -eq 0) {
 }
 
 $results = @{}
+$hostSignature = $null
 foreach ($report in $reports) {
     $document = Get-Content -LiteralPath $report.FullName -Raw | ConvertFrom-Json
+    $hostSignature = $document.HostEnvironmentInfo | Select-Object OsVersion, ProcessorName, RuntimeVersion, Architecture | ConvertTo-Json -Compress
     foreach ($benchmark in $document.Benchmarks) {
         $results[$benchmark.Method] = [pscustomobject]@{
             MeanNanoseconds = [double]$benchmark.Statistics.Mean
@@ -21,6 +25,34 @@ foreach ($report in $reports) {
         }
     }
 }
+
+if ($RequireBaseline -and [string]::IsNullOrWhiteSpace($BaselinePath)) {
+    throw 'A reviewed historical baseline is required.'
+}
+if (-not [string]::IsNullOrWhiteSpace($BaselinePath)) {
+    $baseline = Get-Content -LiteralPath $BaselinePath -Raw | ConvertFrom-Json
+    if ($baseline.HostSignature -ne $hostSignature) {
+        throw 'Benchmark environment changed. Review CPU, OS and runtime before accepting a new baseline.'
+    }
+    foreach ($required in $policy.requiredBenchmarks) {
+        $previous = $baseline.Results.$required
+        if ($null -eq $previous -or $previous.MeanNanoseconds -le 0) {
+            throw "Historical baseline is missing '$required'."
+        }
+        $current = $results[$required]
+        $limit = $previous.MeanNanoseconds * (1 + $policy.regressionThresholdPercent / 100)
+        if ($current.MeanNanoseconds -gt $limit) {
+            throw "Time regression in '$required': $($current.MeanNanoseconds) ns exceeds $limit ns."
+        }
+        if ($current.AllocatedBytes -gt $previous.AllocatedBytes + $policy.allocationRegressionBytesPerOperation) {
+            throw "Allocation regression in '$required'."
+        }
+    }
+} else {
+    Write-Warning 'Bootstrap run: no historical performance comparison was performed.'
+}
+@{ HostSignature = $hostSignature; Results = $results } | ConvertTo-Json -Depth 6 |
+    Set-Content -LiteralPath (Join-Path $ArtifactsPath 'validated-baseline.json') -Encoding utf8
 
 foreach ($required in $policy.requiredBenchmarks) {
     if (-not $results.ContainsKey($required)) {

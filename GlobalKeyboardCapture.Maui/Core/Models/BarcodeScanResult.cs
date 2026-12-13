@@ -5,6 +5,9 @@
 /// </summary>
 public sealed record BarcodeScanResult
 {
+    /// <summary>Process-local source window, or zero when unavailable.</summary>
+    public long WindowId { get; init; }
+
     /// <summary>Gets the decoded value after configured transformations.</summary>
     public required string Value { get; init; }
 
