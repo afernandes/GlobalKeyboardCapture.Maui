@@ -206,9 +206,7 @@ jobs:
         shell: pwsh
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-        run: |
-          dotnet nuget push release/GlobalKeyboardCapture.Maui.${{ steps.version.outputs.value }}.snupkg --source https://www.nuget.org/api/v2/symbolpackage --no-service-endpoint --api-key "$env:NUGET_API_KEY" --skip-duplicate
-          if ($LASTEXITCODE -ne 0) { throw 'Symbols upload failed.' }
+        run: ./eng/Publish-Symbols.ps1 -Version '${{ steps.version.outputs.value }}'
 
       - name: Verify indexed package and symbols
         shell: pwsh
