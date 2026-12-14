@@ -10,5 +10,8 @@
 
   <ItemGroup>
     <ApiCompatSuppressionFile Include="$(MSBuildThisFileDirectory)CompatibilitySuppressions.xml" />
+    <!-- Only the additive focus policy differs from 2.0.0. Keep strict checks for all other members. -->
+    <ApiCompatSuppressionFile Include="$(MSBuildThisFileDirectory)FocusApiAdditions.xml"
+                              Condition="'$(UsePublishedApiBaseline)' == 'true' and '$(PublicApiBaselineVersion)' == '2.0.0'" />
   </ItemGroup>
 </Project>

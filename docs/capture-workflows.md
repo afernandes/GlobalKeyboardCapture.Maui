@@ -66,3 +66,21 @@ Teclas lógicas configuradas têm precedência. Para caracteres, o scanner usa T
 Injete `IKeyboardDeviceService`, consulte `IsSupported` e leia `Devices`. No Android, o monitor acompanha dispositivos com fonte de teclado e emite DeviceConnected, DeviceDisconnected e DeviceChanged. Remova os assinantes ao sair da tela. O ConnectionId muda quando o mesmo ID retorna após desconexão. Use DeviceDescriptor no perfil para restringir a origem quando o fabricante fornecer um descritor adequado. Esses dados servem para roteamento e não comprovam identidade.
 
 Nas demais plataformas o inventário é vazio e IsSupported é falso. A captura comum permanece disponível. Valide os perfis em leitores reais, inclusive reconexões USB/Bluetooth, mudança de layout, foco e troca de janela.
+
+## Interrupção de entrada e ciclo de vida
+
+Na versão em desenvolvimento, configure a política durante o registro.
+
+```csharp
+builder.Services.AddKeyboardHandling(options =>
+{
+    options.FocusPolicy = KeyboardFocusPolicy.IgnorePasswordInput;
+    options.FocusInterruption = FocusInterruptionPolicy.ResetPartialInput;
+});
+```
+
+O padrão `Preserve` mantém o progresso quando um evento é ignorado por foco. Com `ResetPartialInput`, o primeiro evento excluído descarta leituras parciais e sequências pendentes da mesma origem. Mudar o foco sem gerar um evento de teclado não dispara a limpeza. A política depende da classificação de foco informada pela plataforma.
+
+Ao encerrar o último vínculo de uma janela identificada, o serviço invalida ações enfileiradas e sinaliza cancelamento ao código assíncrono em execução. O callback precisa observar o token para interromper trabalho já iniciado. Para eventos sem identificação de janela, a validade termina quando o último vínculo da aplicação é removido.
+
+A configuração é validada e copiada durante o registro. Alterações posteriores à instância pública de opções ou a seus perfis não reconfiguram os handlers. As políticas assíncronas `Queue` e `KeepLatest` descartam pendências quando o dispatcher rejeita o reagendamento e notificam `Execution.Failed`. A próxima entrada pode iniciar outra operação.

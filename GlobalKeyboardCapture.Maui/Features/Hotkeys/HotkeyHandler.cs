@@ -1,7 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
+using GlobalKeyboardCapture.Maui.Core.Execution;
 using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
-using GlobalKeyboardCapture.Maui.Core.Execution;
 
 namespace GlobalKeyboardCapture.Maui.Handlers;
 
@@ -43,7 +43,7 @@ public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBind
         if (!Enum.IsDefined(policy)) throw new ArgumentOutOfRangeException(nameof(policy));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         var asyncAction = new AsyncHotkey(action, policy, capacity, Execution);
-        return RegisterCore(ParseGesture(gesture, nameof(gesture)), asyncAction.Invoke, null, asyncAction);
+        return RegisterCore(ParseGesture(gesture, nameof(gesture)), null, null, asyncAction);
     }
 
     private const int INITIAL_HOTKEY_CAPACITY = 16;
@@ -184,9 +184,9 @@ public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBind
     public IDisposable RegisterHotkey(KeyGesture hotKey, Action action) =>
         RegisterCore(hotKey, action, null, null);
 
-    private IDisposable RegisterCore(KeyGesture hotKey, Action action, Func<bool>? enabled, AsyncHotkey? asyncAction)
+    private IDisposable RegisterCore(KeyGesture hotKey, Action? action, Func<bool>? enabled, AsyncHotkey? asyncAction)
     {
-        ArgumentNullException.ThrowIfNull(action);
+        if (asyncAction is null) ArgumentNullException.ThrowIfNull(action);
         if (hotKey.Key == KeyboardKey.None)
             throw new ArgumentException("A hotkey must contain a logical key.", nameof(hotKey));
 
@@ -259,7 +259,13 @@ public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBind
         {
             if (_locatedHotkeys.TryGetValue(binding, out var registration) || _hotkeys.TryGetValue(gesture, out registration))
             {
-                action = registration.Action;
+                if (registration.Async is { } asyncAction)
+                {
+                    var lifetime = key.InputLifetime;
+                    action = () => asyncAction.Invoke(lifetime);
+                }
+                else
+                    action = registration.Action;
                 enabled = registration.Enabled;
                 registrationId = registration.Id;
             }
@@ -268,16 +274,16 @@ public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBind
         if (action is null || enabled?.Invoke() == false)
             return;
 
-        Schedule(action, binding, gesture, registrationId, generation);
+        Schedule(action, binding, gesture, registrationId, generation, key.InputLifetime);
         key.Handled = true;
     }
 
-    private void Schedule(Action action, KeyBinding binding, KeyGesture gesture, long registrationId, long generation)
+    private void Schedule(Action action, KeyBinding binding, KeyGesture gesture, long registrationId, long generation, CancellationToken lifetime)
     {
         Execution.Dispatch(action, "HotkeyAction", () =>
         {
             lock (_hotkeysLock)
-                return generation == _inputGeneration &&
+                return !lifetime.IsCancellationRequested && generation == _inputGeneration &&
                     (_locatedHotkeys.TryGetValue(binding, out var current) || _hotkeys.TryGetValue(gesture, out current))
                     && current.Id == registrationId;
         });
@@ -303,33 +309,12 @@ public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBind
         }
     }
 
-    private void UnregisterHotkey(KeyGesture gesture, long registrationId)
+    internal void UnregisterHotkey(KeyGesture gesture, long registrationId)
     {
         lock (_hotkeysLock)
         {
             if (_hotkeys.TryGetValue(gesture, out var current) && current.Id == registrationId)
                 UnregisterHotkey(gesture);
-        }
-    }
-
-    private sealed record HotkeyRegistration(long Id, Action Action, Func<bool>? Enabled = null, AsyncHotkey? Async = null);
-
-    private sealed class HotkeyRegistrationToken : IDisposable
-    {
-        private HotkeyHandler? _owner;
-        private readonly KeyGesture _gesture;
-        private readonly long _registrationId;
-
-        public HotkeyRegistrationToken(HotkeyHandler owner, KeyGesture gesture, long registrationId)
-        {
-            _owner = owner;
-            _gesture = gesture;
-            _registrationId = registrationId;
-        }
-
-        public void Dispose()
-        {
-            Interlocked.Exchange(ref _owner, null)?.UnregisterHotkey(_gesture, _registrationId);
         }
     }
 }

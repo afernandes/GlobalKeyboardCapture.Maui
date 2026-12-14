@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<TargetFrameworks>net10.0-android;net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
@@ -28,7 +28,7 @@
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
 		<AllowUnsafeBlocks Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">true</AllowUnsafeBlocks>
 
-        <CurrentVersion>2.0.0</CurrentVersion>
+        <CurrentVersion>2.1.0</CurrentVersion>
 	</PropertyGroup>
 
     <ItemGroup>
@@ -45,7 +45,8 @@
 		<Company>Anderson Fernandes do Nascimento</Company>
 		
 		<!-- Versão detalhada -->
-		<AssemblyVersion>$(CurrentVersion).0</AssemblyVersion>
+		<!-- Keep binding identity stable within the compatible 2.x line. FileVersion follows the package. -->
+        <AssemblyVersion>2.0.0.0</AssemblyVersion>
 		<FileVersion>$(CurrentVersion).0</FileVersion>
 		<PackageVersion>$(CurrentVersion)</PackageVersion>
 
@@ -53,7 +54,7 @@
 		<Title>MAUI Global Keyboard Capture</Title>
 		<Description>Application-wide keyboard capture for .NET MAUI with keyboard-wedge barcode scanner and hotkey support.</Description>
 		<Summary>Keyboard capture, hotkeys, and barcode scanner input inside active .NET MAUI application windows.</Summary>
-		<PackageReleaseNotes>2.0 adds .NET MAUI 10 support for Android, Windows, iOS, and Mac Catalyst; typed gestures; scanner profiles; device routing; scopes and suspension; diagnostics and opt-in metrics; key-up/repeat/async/advanced-sequence handling; layout-aware Apple symbols; multi-window lifecycle support; and Windows OS-global hotkeys. See https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/main/CHANGELOG.md for details.</PackageReleaseNotes>
+		<PackageReleaseNotes>2.1 adds optional focus interruption for scanners and sequences, cancels pending work on window closure, and fixes delimiter timing, overlapping sequences, asynchronous hotkey recovery, device routing and Unicode gestures. See https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.1.0/CHANGELOG.md for details.</PackageReleaseNotes>
 
 		<!-- Metadados -->
 		<Copyright>Copyright $([System.DateTime]::Now.ToString(`yyyy`)) © Anderson Fernandes do Nascimento</Copyright>

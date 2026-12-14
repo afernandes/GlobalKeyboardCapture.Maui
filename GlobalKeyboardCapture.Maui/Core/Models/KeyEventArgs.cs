@@ -28,6 +28,7 @@ public sealed class KeyEventArgs
     public long WindowId { get; set; }
 
     // Monotonic system timestamp of the actual input, independent of UI dispatch latency.
+    internal CancellationToken InputLifetime { get; set; }
     internal long? InputTimestamp { get; set; }
 
     /// <summary>Focus category when adapter focus filtering is enabled.</summary>
@@ -230,6 +231,7 @@ public sealed class KeyEventArgs
         {
             snapshot.PlatformEvent = null;
             snapshot.InputTimestamp = null;
+            snapshot.InputLifetime = default;
         }
         return snapshot;
     }

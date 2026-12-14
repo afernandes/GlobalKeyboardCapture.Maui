@@ -135,25 +135,28 @@ public readonly record struct KeyGesture
     public static bool TryParse(string? value, out KeyGesture gesture)
     {
         gesture = default;
-        if (string.IsNullOrWhiteSpace(value))
+        if (string.IsNullOrEmpty(value))
             return false;
 
-        var text = value.Trim();
-        if (text == "+")
+        // Preserve a literal final Unicode separator, even after a modifier.
+        var separator = value[^1] != ' ' && char.IsWhiteSpace(value[^1]) && !char.IsControl(value[^1])
+            && (value.Length == 1 || value[^2] == '+');
+        var text = separator ? value : value.Trim();
+        if (text.Length == 1 && (separator || text[0] == '+'))
         {
-            gesture = new KeyGesture('+');
+            gesture = new KeyGesture(text[0]);
             return true;
         }
 
-        var plusKey = text.EndsWith("++", StringComparison.Ordinal);
-        var tokenText = plusKey ? text[..^2] : text;
+        var literal = separator || text.EndsWith("++", StringComparison.Ordinal);
+        var tokenText = literal ? text[..^2] : text;
         var tokens = tokenText.Split('+', StringSplitOptions.TrimEntries);
         if (tokens.Length == 0 || tokens.Any(string.IsNullOrEmpty))
             return false;
 
         var modifiers = KeyModifiers.None;
         KeyboardKey mainKey = KeyboardKey.None;
-        char? character = plusKey ? '+' : null;
+        char? character = literal ? text[^1] : null;
 
         foreach (var token in tokens)
         {

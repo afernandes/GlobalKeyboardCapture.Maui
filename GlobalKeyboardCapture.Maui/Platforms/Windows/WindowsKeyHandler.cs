@@ -17,7 +17,7 @@ internal sealed class WindowsKeyHandler : IPlatformKeyHandler, IDisposable
     private readonly object _lockObject = new();
     private readonly Dictionary<Microsoft.UI.Xaml.Window, WindowSubscription> _subscriptions =
         new(ReferenceEqualityComparer.Instance);
-    private readonly KeyHandlerOptions _options;
+    private readonly CaptureSettings _options;
     private Action<KeyEventArgs>? _onKeyPressed;
     private Action<Core.Models.KeyboardDiagnosticEventArgs>? _onDiagnostic;
     private bool _isDisposed;
@@ -434,14 +434,5 @@ internal sealed class WindowsKeyHandler : IPlatformKeyHandler, IDisposable
         if (key is VirtualKey.RightControl or VirtualKey.RightMenu or VirtualKey.RightShift or VirtualKey.RightWindows)
             return Core.Models.KeyLocation.Right;
         return Core.Models.KeyLocation.Standard;
-    }
-
-    private sealed class WindowSubscription(Microsoft.UI.Xaml.Window window)
-    {
-        public long Id { get; } = KeyboardWindowIdentity.Get(window);
-        public Microsoft.UI.Xaml.Window Window { get; } = window;
-        public Microsoft.UI.Xaml.UIElement? SubscribedContent { get; set; }
-        public FrameworkElement? UnloadedContent { get; set; }
-        public DispatcherQueueTimer? ContentRetryTimer { get; set; }
     }
 }

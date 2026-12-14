@@ -1,7 +1,8 @@
-﻿using GlobalKeyboardCapture.Maui.Core.Interfaces;
+﻿using GlobalKeyboardCapture.Maui.Core.Execution;
+using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Services;
-using GlobalKeyboardCapture.Maui.Core.Execution;
 using GlobalKeyboardCapture.Maui.Handlers;
+using Microsoft.Extensions.Logging;
 
 namespace GlobalKeyboardCapture.Maui.Configuration;
 
@@ -19,9 +20,19 @@ public static class ServiceCollectionExtensions
         var options = new KeyHandlerOptions();
         configure?.Invoke(options);
 
-        services.AddSingleton(options);
-        services.AddSingleton<KeyboardHandlerFactory>();
-        services.AddSingleton<KeyHandlerService>();
+        // Keep the public options object available for inspection. Runtime factories close
+        // over a private, validated copy so late application changes cannot split the pipeline.
+        var configured = options;
+        options = configured.Copy();
+        var settings = options.Snapshot();
+        var profiles = ProfileSnapshot.Compile(options);
+        services.AddSingleton(configured);
+        services.AddSingleton(provider => new KeyboardHandlerFactory(
+            settings, profiles, provider.GetRequiredService<ILogger<KeyboardHandlerFactory>>()));
+        services.AddSingleton(provider => new KeyHandlerService(
+            provider.GetRequiredService<IPlatformKeyHandler>(),
+            provider.GetRequiredService<ILogger<KeyHandlerService>>(),
+            options));
         services.AddSingleton<IKeyHandlerService>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardCaptureStateProvider>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardBindingInspector>(provider => provider.GetRequiredService<KeyHandlerService>());
@@ -37,15 +48,15 @@ public static class ServiceCollectionExtensions
 #endif
 
 #if WINDOWS
-        services.AddSingleton<IPlatformKeyHandler, WindowsKeyHandler>();
+        services.AddSingleton<IPlatformKeyHandler>(provider => new WindowsKeyHandler(options));
         services.AddSingleton<WindowsGlobalHotkeyService>();
         services.AddSingleton<IGlobalHotkeyService>(provider => provider.GetRequiredService<WindowsGlobalHotkeyService>());
         services.AddSingleton<IPlatformViewLifecycleSink>(provider => provider.GetRequiredService<WindowsGlobalHotkeyService>());
 #elif ANDROID
-        services.AddSingleton<IPlatformKeyHandler, AndroidKeyHandler>();
+        services.AddSingleton<IPlatformKeyHandler>(provider => new AndroidKeyHandler(options, provider.GetRequiredService<AndroidKeyboardMonitor>()));
         services.AddSingleton<IGlobalHotkeyService, UnsupportedGlobalHotkeyService>();
 #elif IOS || MACCATALYST
-        services.AddSingleton<IPlatformKeyHandler, AppleKeyHandler>();
+        services.AddSingleton<IPlatformKeyHandler>(provider => new AppleKeyHandler(options));
         services.AddSingleton<IGlobalHotkeyService, UnsupportedGlobalHotkeyService>();
 #else
         services.AddSingleton<IPlatformKeyHandler, NoOpPlatformKeyHandler>();

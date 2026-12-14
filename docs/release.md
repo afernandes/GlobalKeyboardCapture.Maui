@@ -29,9 +29,13 @@ O workflow gera `.nupkg`, `.snupkg`, SBOM SPDX 2.2, `SHA256SUMS`, provenance SLS
 
 Baseline de API ausente só é aceito em HTTP 404; falhas de rede/autorização não significam ausência. Corrija a causa antes de tentar novamente.
 
-Se a versão já estiver publicada, o retry compara o SHA-256 do pacote remoto com o pacote local. Divergência bloqueia a retomada. Não mova a tag, sobrescreva artefatos publicados nem tente substituir uma versão NuGet. Investigue a divergência e, se houver mudança de conteúdo, prepare uma nova versão por PR.
+O workflow reutiliza os arquivos originais do rascunho após verificar SHA-256 e procedência do pacote, símbolos e SBOM para o workflow, tag e commit. Uma release pública, um manifesto incompleto ou uma atestação inválida bloqueia a retomada. Preserve a tag e os arquivos para investigação.
 
-Um draft existente pode ser atualizado; uma release já pública é recusada. Falhas posteriores à publicação no NuGet não desfazem o pacote: corrija o gate e retome apenas quando a identidade dos artefatos estiver preservada. Publicar o consumidor não substitui validação física nem execução Apple. Os gates externos continuam no [roadmap do repositório](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/main/ROADMAP.md).
+O NuGet assina o pacote publicado. Por isso, o workflow valida a assinatura com `dotnet nuget verify --all` e compara nomes e SHA-256 de cada entrada descompactada, permitindo apenas a adição de `.signature.p7s` ao pacote principal. Os símbolos são comparados separadamente. Divergências bloqueiam a publicação. Mudanças de conteúdo exigem uma nova versão por PR.
+
+Apenas HTTP 404 permite tentar o envio do arquivo ausente. A release fica em rascunho até a confirmação de ambos os arquivos e a publicação do consumidor Android com trimming. Execute `pwsh -File eng/Test-ReleaseRecovery.ps1` para testar a recuperação offline com o GitHub simulado.
+
+A identidade do assembly permanece em `2.0.0.0` na linha compatível 2.x. A versão de arquivo acompanha o pacote. A validação estrita contra a versão 2.0.0 reconhece em `eng/FocusApiAdditions.xml` apenas as adições da política de interrupção de foco. Reavalie as exceções ao atualizar a referência.
 
 ## Decisão sobre assinatura
 

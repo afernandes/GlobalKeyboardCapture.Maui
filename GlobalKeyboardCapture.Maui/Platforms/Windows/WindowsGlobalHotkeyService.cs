@@ -284,7 +284,7 @@ internal sealed partial class WindowsGlobalHotkeyService :
         }
     }
 
-    private void UnregisterHotkey(KeyGesture gesture, long version)
+    internal void UnregisterHotkey(KeyGesture gesture, long version)
     {
         if (_activeWindow is { } window && !window.DispatcherQueue.HasThreadAccess)
         {
@@ -468,42 +468,4 @@ internal sealed partial class WindowsGlobalHotkeyService :
         nint longParameter,
         nuint subclassId,
         nuint referenceData);
-
-    private sealed class Registration(
-        int nativeId,
-        long version,
-        KeyGesture gesture,
-        Action action,
-        uint nativeModifiers,
-        uint virtualKey)
-    {
-        public int NativeId { get; } = nativeId;
-        public long Version { get; set; } = version;
-        public KeyGesture Gesture { get; } = gesture;
-        public Action Action { get; set; } = action;
-        public uint NativeModifiers { get; set; } = nativeModifiers;
-        public uint VirtualKey { get; set; } = virtualKey;
-    }
-
-    private sealed class GlobalHotkeyRegistrationToken : IDisposable
-    {
-        private WindowsGlobalHotkeyService? _owner;
-        private readonly KeyGesture _gesture;
-        private readonly long _version;
-
-        public GlobalHotkeyRegistrationToken(
-            WindowsGlobalHotkeyService owner,
-            KeyGesture gesture,
-            long version)
-        {
-            _owner = owner;
-            _gesture = gesture;
-            _version = version;
-        }
-
-        public void Dispose()
-        {
-            Interlocked.Exchange(ref _owner, null)?.UnregisterHotkey(_gesture, _version);
-        }
-    }
 }

@@ -37,7 +37,10 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $version = dotnet msbuild GlobalKeyboardCapture.Maui/GlobalKeyboardCapture.Maui.csproj -nologo -getProperty:CurrentVersion
+          # A draft retry only needs Android after the evidence has been verified.
+          [xml]$project = Get-Content GlobalKeyboardCapture.Maui/GlobalKeyboardCapture.Maui.csproj -Raw
+          $version = $project.SelectSingleNode('/Project/PropertyGroup/CurrentVersion').InnerText
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid CurrentVersion.' }
           $tag = $env:GITHUB_REF_NAME
           if ($tag -ne "v$version") {
             throw "Tag $tag does not match CurrentVersion $version."
@@ -49,9 +52,6 @@ jobs:
           }
           "value=$version" >> $env:GITHUB_OUTPUT
 
-      - name: Install MAUI workloads
-        run: dotnet workload install maui --ignore-failed-sources
-
       - name: Require successful CI for the exact tagged commit
         shell: pwsh
         env:
@@ -61,12 +61,24 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect release CI evidence.' }
           if ($runs.Count -eq 0) { throw 'The exact tagged commit has no successful main CI run.' }
 
+      - name: Validate and reuse immutable draft
+        id: draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./eng/Restore-ReleaseDraft.ps1 -Version '${{ steps.version.outputs.value }}'
+
+      - name: Install MAUI workloads
+        if: steps.draft.outputs.reuse != 'true'
+        run: dotnet workload install maui --ignore-failed-sources
+
       - name: Restore and test
         run: |
           dotnet restore GlobalKeyboardCapture.Maui.Tests/GlobalKeyboardCapture.Maui.Tests.csproj
           dotnet test --project GlobalKeyboardCapture.Maui.Tests/GlobalKeyboardCapture.Maui.Tests.csproj -c Release --no-restore
 
       - name: Detect published API baseline
+        if: steps.draft.outputs.reuse != 'true'
         id: api-baseline
         shell: pwsh
         run: |
@@ -82,42 +94,27 @@ jobs:
           }
 
       - name: Pack with published API baseline
-        if: steps.api-baseline.outputs.available == 'true'
+        if: steps.draft.outputs.reuse != 'true' && steps.api-baseline.outputs.available == 'true'
         run: dotnet pack GlobalKeyboardCapture.Maui/GlobalKeyboardCapture.Maui.csproj -c Release -p:UsePublishedApiBaseline=true
 
       - name: Pack initial 2.x release
-        if: steps.api-baseline.outputs.available != 'true'
+        if: steps.draft.outputs.reuse != 'true' && steps.api-baseline.outputs.available != 'true'
         run: dotnet pack GlobalKeyboardCapture.Maui/GlobalKeyboardCapture.Maui.csproj -c Release
 
       - name: Stage release artifacts
+        if: steps.draft.outputs.reuse != 'true'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path release -Force | Out-Null
           Copy-Item GlobalKeyboardCapture.Maui/bin/Release/*.nupkg release/
           Copy-Item GlobalKeyboardCapture.Maui/bin/Release/*.snupkg release/
 
-      - name: Verify immutable package on retry
-        shell: pwsh
-        run: |
-          $version = '${{ steps.version.outputs.value }}'
-          $uri = "https://api.nuget.org/v3-flatcontainer/globalkeyboardcapture.maui/$version/globalkeyboardcapture.maui.$version.nupkg"
-          $publishedPath = Join-Path $env:RUNNER_TEMP "published-$version.nupkg"
-          try {
-            Invoke-WebRequest -Uri $uri -OutFile $publishedPath
-          } catch {
-            if ([int]$_.Exception.Response.StatusCode -eq 404) { exit 0 }
-            throw
-          }
-          $publishedHash = (Get-FileHash -LiteralPath $publishedPath -Algorithm SHA256).Hash
-          $localHash = (Get-FileHash -LiteralPath "release/GlobalKeyboardCapture.Maui.$version.nupkg" -Algorithm SHA256).Hash
-          if ($publishedHash -ne $localHash) {
-            throw 'NuGet already contains different bytes for this version. Do not replace release evidence or move the tag.'
-          }
-
       - name: Restore pinned SBOM tool
+        if: steps.draft.outputs.reuse != 'true'
         run: dotnet tool restore
 
       - name: Generate SPDX SBOM
+        if: steps.draft.outputs.reuse != 'true'
         shell: pwsh
         run: |
           $env:DOTNET_ENVIRONMENT = $null
@@ -133,6 +130,7 @@ jobs:
             "release/GlobalKeyboardCapture.Maui.${{ steps.version.outputs.value }}.spdx.json"
 
       - name: Generate SHA-256 checksums
+        if: steps.draft.outputs.reuse != 'true'
         shell: pwsh
         run: |
           Get-ChildItem release -File |
@@ -144,13 +142,16 @@ jobs:
             } | Set-Content release/SHA256SUMS -Encoding utf8NoBOM
 
       - name: Attest package provenance
+        if: steps.draft.outputs.reuse != 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
             release/*.nupkg
             release/*.snupkg
+            release/*.spdx.json
 
       - name: Attest package SBOM
+        if: steps.draft.outputs.reuse != 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
           subject-path: |
@@ -159,6 +160,7 @@ jobs:
           sbom-path: release/GlobalKeyboardCapture.Maui.${{ steps.version.outputs.value }}.spdx.json
 
       - name: Upload release evidence
+        if: steps.draft.outputs.reuse != 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release-${{ steps.version.outputs.value }}
@@ -168,70 +170,58 @@ jobs:
             release/*.json
             release/SHA256SUMS
 
+      - name: Compare published payloads with verified artifacts
+        id: published
+        shell: pwsh
+        run: ./eng/Get-PublishedPackage.ps1 -Version '${{ steps.version.outputs.value }}' -Directory release
+
       - name: Create draft GitHub Release
+        if: steps.draft.outputs.reuse != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $existing = gh release list --limit 100 --json tagName,isDraft | ConvertFrom-Json |
-            Where-Object tagName -eq $env:GITHUB_REF_NAME
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect existing releases.' }
-          if ($existing -and -not $existing.isDraft) {
-            throw 'This release is already public; do not replace immutable release artifacts.'
-          }
-          if (-not $existing) {
-          gh release create $env:GITHUB_REF_NAME `
-            release/*.nupkg `
-            release/*.snupkg `
-            release/*.json `
-            release/SHA256SUMS `
-            --draft `
-            --verify-tag `
-            --generate-notes `
-            --title "GlobalKeyboardCapture.Maui ${{ steps.version.outputs.value }}"
+          $assets = (Get-ChildItem release -File).FullName
+          gh release create $env:GITHUB_REF_NAME @assets --draft --verify-tag --generate-notes --title "GlobalKeyboardCapture.Maui ${{ steps.version.outputs.value }}"
           if ($LASTEXITCODE -ne 0) { throw 'Cannot create draft release.' }
-          } else {
-            gh release upload $env:GITHUB_REF_NAME release/*.nupkg release/*.snupkg release/*.json release/SHA256SUMS --clobber
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot update draft release artifacts.' }
-          }
 
       - name: Exchange OIDC token for NuGet credential
+        if: steps.published.outputs.package != 'true' || steps.published.outputs.symbols != 'true'
         id: nuget-login
         uses: NuGet/login@ebc737b6fc418a6ca0073cf116ec8dc156d8b81e # v1
         with:
           user: AndersonN
 
-      - name: Publish package and symbols to NuGet.org
+      - name: Publish missing package
+        if: steps.published.outputs.package != 'true'
         shell: pwsh
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
-          dotnet nuget push release/GlobalKeyboardCapture.Maui.${{ steps.version.outputs.value }}.nupkg `
-            --source https://api.nuget.org/v3/index.json `
-            --api-key "$env:NUGET_API_KEY" `
-            --skip-duplicate
+          dotnet nuget push release/GlobalKeyboardCapture.Maui.${{ steps.version.outputs.value }}.nupkg --source https://api.nuget.org/v3/index.json --api-key "$env:NUGET_API_KEY" --skip-duplicate --no-symbols
+          if ($LASTEXITCODE -ne 0) { throw 'Package upload failed.' }
 
-      - name: Wait for NuGet indexing and smoke-test restore
+      - name: Publish missing symbols
+        if: steps.published.outputs.symbols != 'true'
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: ./eng/Publish-Symbols.ps1 -Version '${{ steps.version.outputs.value }}'
+
+      - name: Verify indexed package and symbols
+        shell: pwsh
+        run: ./eng/Get-PublishedPackage.ps1 -Version '${{ steps.version.outputs.value }}' -Directory release -Attempts 90
+
+      - name: Install Android workload for resumed smoke test
+        if: steps.draft.outputs.reuse == 'true'
+        run: dotnet workload install maui-android --ignore-failed-sources
+
+      - name: Smoke-test published package
         shell: pwsh
         run: |
           $version = '${{ steps.version.outputs.value }}'
-          $packageUri = "https://api.nuget.org/v3-flatcontainer/globalkeyboardcapture.maui/$version/globalkeyboardcapture.maui.$version.nupkg"
-          $available = $false
-          for ($attempt = 1; $attempt -le 20; $attempt++) {
-            try {
-              Invoke-WebRequest -Uri $packageUri -Method Head -UseBasicParsing | Out-Null
-              $available = $true
-              break
-            }
-            catch {
-              Start-Sleep -Seconds 15
-            }
-          }
-          if (-not $available) {
-            throw "NuGet package $version was not indexed within five minutes."
-          }
           dotnet publish GlobalKeyboardCapture.Maui.Sample/GlobalKeyboardCapture.Maui.Sample.csproj `
-            -c Release -f net10.0-android -p:PackageSmokeVersion=$version `
+            -c Release -f net10.0-android -p:TargetFrameworks=net10.0-android -p:PackageSmokeVersion=$version `
             -p:PublishTrimmed=true --disable-build-servers
           if ($LASTEXITCODE -ne 0) { throw 'Published-package consumer failed.' }
 

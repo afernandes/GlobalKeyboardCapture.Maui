@@ -8,23 +8,22 @@ internal sealed class AsyncHotkey(
 {
     private readonly object _gate = new();
     private readonly HashSet<CancellationTokenSource> _active = [];
-    private int _pending;
-    private long _generation;
-    private bool _scheduled;
+    private readonly Queue<CancellationToken> _pending = new();
+    private long _nextTicket;
+    private long? _scheduled;
 
     public void Reset()
     {
         lock (_gate)
         {
-            _generation++;
             CancelActive();
         }
     }
 
     private void CancelActive()
     {
-        _pending = 0;
-        _scheduled = false;
+        _pending.Clear();
+        _scheduled = null;
         foreach (var source in _active) _ = ObserveCancellation(source.CancelAsync());
         _active.Clear();
     }
@@ -35,17 +34,13 @@ internal sealed class AsyncHotkey(
         catch (Exception error) { dispatcher.Report("HotkeyCancellation", error); }
     }
 
-    public void Invoke() => Start(null);
-
-    private void Start(long? expectedGeneration)
+    public void Invoke(CancellationToken lifetime)
     {
         CancellationTokenSource source;
-        long generation;
         lock (_gate)
         {
-            if (expectedGeneration.HasValue && expectedGeneration != _generation) return;
-            if (expectedGeneration.HasValue) _scheduled = false;
-            if (_active.Count > 0 || _scheduled)
+            if (lifetime.IsCancellationRequested) return;
+            if (_active.Count > 0 || _scheduled.HasValue)
             {
                 switch (policy)
                 {
@@ -55,22 +50,60 @@ internal sealed class AsyncHotkey(
                         CancelActive();
                         break;
                     case KeyboardConcurrencyPolicy.KeepLatest:
-                        _pending = 1;
+                        _pending.Clear();
+                        _pending.Enqueue(lifetime);
                         return;
                     case KeyboardConcurrencyPolicy.Queue:
-                        if (_pending < capacity) _pending++;
-                        else throw new InvalidOperationException("Async hotkey queue is full.");
+                        if (_pending.Count >= capacity)
+                            throw new InvalidOperationException("Async hotkey queue is full.");
+                        _pending.Enqueue(lifetime);
                         return;
                 }
             }
-            source = new CancellationTokenSource();
-            _active.Add(source);
-            generation = _generation;
+            source = Begin(lifetime);
         }
-        _ = Execute(source, generation);
+        _ = Execute(source);
     }
 
-    private async Task Execute(CancellationTokenSource source, long generation)
+    private CancellationTokenSource Begin(CancellationToken lifetime)
+    {
+        var source = lifetime.CanBeCanceled
+            ? CancellationTokenSource.CreateLinkedTokenSource(lifetime)
+            : new CancellationTokenSource();
+        _active.Add(source);
+        return source;
+    }
+
+    private void ContinueQueue(long ticket)
+    {
+        CancellationTokenSource? source = null;
+        lock (_gate)
+        {
+            if (_scheduled != ticket) return;
+            _scheduled = null;
+            while (_pending.TryDequeue(out var lifetime))
+            {
+                if (lifetime.IsCancellationRequested) continue;
+                source = Begin(lifetime);
+                break;
+            }
+        }
+        if (source is not null) _ = Execute(source);
+    }
+
+    private void RejectSchedule(long ticket)
+    {
+        lock (_gate)
+        {
+            // A dispatcher may run the callback and then throw. Never repeat that work
+            // or invalidate a newer schedule when reporting the late failure.
+            if (_scheduled != ticket) return;
+            _scheduled = null;
+            _pending.Clear();
+        }
+    }
+
+    private async Task Execute(CancellationTokenSource source)
     {
         try
         {
@@ -81,18 +114,15 @@ internal sealed class AsyncHotkey(
         catch (Exception error) { dispatcher.Report("AsyncHotkey", error); }
         finally
         {
-            bool again;
+            long? next = null;
             lock (_gate)
             {
-                again = _active.Remove(source) && _pending > 0;
-                if (again)
-                {
-                    _scheduled = true;
-                    _pending--;
-                }
+                if (_active.Remove(source) && _pending.Count > 0)
+                    _scheduled = next = ++_nextTicket;
             }
             source.Dispose();
-            if (again) dispatcher.Dispatch(() => Start(generation), "AsyncHotkey");
+            if (next is long ticket)
+                dispatcher.Dispatch(() => ContinueQueue(ticket), "AsyncHotkey", null, () => RejectSchedule(ticket));
         }
     }
 }

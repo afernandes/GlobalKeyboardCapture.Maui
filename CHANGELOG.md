@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-13
+
+### Added
+
+- Optional `FocusInterruptionPolicy.ResetPartialInput` for scanner and sequence input excluded by focus rules. The default is `Preserve`.
+- Offline release recovery checks and filtered dispatch benchmarks covering 1 to 1,000 registrations.
+
+### Fixed
+
+- Preserve original scanner timestamps after delimiter mismatches, overlapping sequence suffixes and Unicode separator gestures.
+- Restore event origin between handlers, deduplicate equivalent filters and invalidate pending work when a window closes.
+- Recover from asynchronous hotkey scheduling failures and verify signed NuGet content and symbols independently on release retries.
+
+### Changed
+
+- Validate and snapshot runtime options at registration. Split capture, scanner, sequence and hotkey responsibilities while preserving public namespaces.
+- Keep the compatible 2.x assembly version stable at `2.0.0.0`.
+
 ## [2.0.0] - 2026-12-13
 
 ### Capture reliability and workflows
