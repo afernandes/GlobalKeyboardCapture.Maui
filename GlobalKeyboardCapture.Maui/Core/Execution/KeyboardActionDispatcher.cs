@@ -18,7 +18,10 @@ public sealed class KeyboardActionDispatcher
     public event EventHandler<KeyboardActionError>? Failed;
 
     /// <summary>Schedules an action, optionally checking its validity when execution starts.</summary>
-    public void Dispatch(Action action, string operation, Func<bool>? isCurrent = null)
+    public void Dispatch(Action action, string operation, Func<bool>? isCurrent = null) =>
+        Dispatch(action, operation, isCurrent, null);
+
+    internal void Dispatch(Action action, string operation, Func<bool>? isCurrent, Action? rejected)
     {
         ArgumentNullException.ThrowIfNull(action);
         try
@@ -28,7 +31,11 @@ public sealed class KeyboardActionDispatcher
                 if (isCurrent is null || isCurrent()) action();
             }, operation));
         }
-        catch (Exception exception) { Report(operation, exception); }
+        catch (Exception exception)
+        {
+            rejected?.Invoke();
+            Report(operation, exception);
+        }
     }
 
     /// <summary>Invokes a synchronous callback and reports errors without rethrowing.</summary>

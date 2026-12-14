@@ -29,6 +29,10 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Test release recovery offline
+        shell: pwsh
+        run: ./eng/Test-ReleaseRecovery.ps1
+
       - name: Restore tests
         run: dotnet restore GlobalKeyboardCapture.Maui.Tests/GlobalKeyboardCapture.Maui.Tests.csproj
 

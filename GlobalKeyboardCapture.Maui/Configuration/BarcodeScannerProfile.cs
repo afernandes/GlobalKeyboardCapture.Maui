@@ -20,6 +20,14 @@ public sealed class BarcodeScannerProfile
     /// <summary>Gets the profile name reported with completed scans.</summary>
     public string Name { get; }
 
+    internal BarcodeScannerProfile Copy()
+    {
+        var copy = (BarcodeScannerProfile)MemberwiseClone();
+        copy.TerminatorKeys = new HashSet<KeyboardKey>(TerminatorKeys);
+        copy.TerminatorCharacters = new HashSet<char>(TerminatorCharacters);
+        return copy;
+    }
+
     /// <summary>Gets or sets the maximum delay allowed between consecutive characters.</summary>
     public TimeSpan InterCharacterTimeout { get; set; } = TimeSpan.FromMilliseconds(100);
 
@@ -42,10 +50,10 @@ public sealed class BarcodeScannerProfile
     public string? DeviceDescriptor { get; set; }
 
     /// <summary>Gets the logical keys that terminate a scan.</summary>
-    public ISet<KeyboardKey> TerminatorKeys { get; } = new HashSet<KeyboardKey>();
+    public ISet<KeyboardKey> TerminatorKeys { get; private set; } = new HashSet<KeyboardKey>();
 
     /// <summary>Gets the control or printable characters that terminate a scan.</summary>
-    public ISet<char> TerminatorCharacters { get; } = new HashSet<char>();
+    public ISet<char> TerminatorCharacters { get; private set; } = new HashSet<char>();
 
     /// <summary>Gets or sets an optional framing prefix.</summary>
     public string? Prefix { get; set; }

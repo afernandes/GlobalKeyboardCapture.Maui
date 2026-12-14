@@ -1,6 +1,7 @@
 ﻿using GlobalKeyboardCapture.Maui.Configuration;
 using GlobalKeyboardCapture.Maui.Core.Execution;
 using GlobalKeyboardCapture.Maui.Core.Interfaces;
+using GlobalKeyboardCapture.Maui.Core.Models;
 using GlobalKeyboardCapture.Maui.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,5 +30,37 @@ public sealed class DependencyInjectionTests
         await provider.DisposeAsync();
         Assert.False(state.CaptureState.IsEnabled);
         Assert.Empty(inspector.GetBindingConflicts());
+    }
+
+    [Fact]
+    public async Task AddKeyboardHandling_OptionsMutatedBeforeResolution_UsesOriginalProfile()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        var profile = new BarcodeScannerProfile("scanner") { MinLength = 1 };
+        profile.TerminatorCharacters.Add('!');
+        services.AddKeyboardHandling(options => options.BarcodeProfiles.Add(profile));
+        profile.TerminatorCharacters.Clear();
+        profile.MinLength = 20;
+
+        await using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<KeyHandlerOptions>();
+        Assert.Equal(FocusInterruptionPolicy.Preserve, options.FocusInterruption);
+        options.BarcodeProfiles.Clear();
+        using var handler = provider.GetRequiredService<KeyboardHandlerFactory>().CreateBarcodeHandler();
+        string? scan = null;
+        handler.BarcodeScanned += (_, value) => scan = value;
+        handler.HandleKey(new KeyEventArgs { Text = "A!" });
+        Assert.Equal("A", scan);
+    }
+
+    [Fact]
+    public void AddKeyboardHandling_InvalidSettings_RejectsBeforeResolution()
+    {
+        var services = new ServiceCollection();
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            services.AddKeyboardHandling(options => options.AsyncQueueCapacity = 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            services.AddKeyboardHandling(options => options.FocusInterruption = (FocusInterruptionPolicy)99));
     }
 }

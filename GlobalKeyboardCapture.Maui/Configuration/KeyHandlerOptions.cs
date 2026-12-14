@@ -7,7 +7,19 @@ public class KeyHandlerOptions
     /// <summary>Focus filtering for the application pipeline. Defaults to always.</summary>
     public Core.Execution.KeyboardFocusPolicy FocusPolicy { get; set; }
 
-    internal KeyHandlerOptions Snapshot() => (KeyHandlerOptions)MemberwiseClone();
+    /// <summary>Controls incomplete scanner and sequence input on focus exclusion. Defaults to preserving progress.</summary>
+    public Core.Execution.FocusInterruptionPolicy FocusInterruption { get; set; }
+
+    internal KeyHandlerOptions Copy()
+    {
+        var copy = (KeyHandlerOptions)MemberwiseClone();
+        copy.BarcodeProfiles = BarcodeProfiles.Select(profile => profile?.Copy()
+            ?? throw new ArgumentException("Barcode profiles cannot contain null entries.")).ToList();
+        return copy;
+    }
+
+    internal CaptureSettings Snapshot() => new(this);
+
     /// <summary>Maximum queued events per async registration. Full queues reject the newest event; native input never waits.</summary>
     public int AsyncQueueCapacity { get; set; } = 256;
 
@@ -30,7 +42,7 @@ public class KeyHandlerOptions
     /// Gets explicitly configured keyboard-wedge scanner profiles. When empty, the
     /// legacy barcode timeout and length properties define a compatible default profile.
     /// </summary>
-    public IList<BarcodeScannerProfile> BarcodeProfiles { get; } = new List<BarcodeScannerProfile>();
+    public IList<BarcodeScannerProfile> BarcodeProfiles { get; private set; } = new List<BarcodeScannerProfile>();
 
     /// <summary>
     /// Gets or sets the legacy default scanner timeout in milliseconds.

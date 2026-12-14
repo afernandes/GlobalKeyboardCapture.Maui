@@ -1,6 +1,6 @@
-﻿using GlobalKeyboardCapture.Maui.Core.Interfaces;
+﻿using GlobalKeyboardCapture.Maui.Core.Execution;
+using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
-using GlobalKeyboardCapture.Maui.Core.Execution;
 
 namespace GlobalKeyboardCapture.Maui.Handlers;
 
@@ -12,6 +12,23 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
     /// <summary>Gets or initializes the UI scheduler and callback error reporter.</summary>
     public KeyboardActionDispatcher Execution { get; init; } = new();
     private long _inputGeneration;
+    private CancellationToken _lifetime;
+
+    internal void Interrupt(KeyEventArgs key)
+    {
+        var changed = false;
+        lock (_lockObject)
+        {
+            if (_source != (key.Platform, key.WindowId, key.Device?.Id, key.Device?.ConnectionId ?? 0)) return;
+            foreach (var registration in _sequences.Values)
+            {
+                changed |= HasProgress(registration);
+                ClearProgress(registration);
+            }
+        }
+        if (changed) RaiseProgressChanged();
+    }
+
     private (KeyboardPlatform, long, int?, long)? _source;
 
     /// <inheritdoc/>
@@ -31,6 +48,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
     private readonly Dictionary<string, SequenceRegistration> _sequences = [];
     private readonly TimeProvider _timeProvider;
     private readonly SequenceOverlapPolicy _overlapPolicy;
+    private readonly SequenceOverlapResolver _overlap;
     private long _nextRegistrationId;
     private bool _isDisposed;
 
@@ -63,6 +81,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         if (!Enum.IsDefined(overlapPolicy))
             throw new ArgumentOutOfRangeException(nameof(overlapPolicy));
         _overlapPolicy = overlapPolicy;
+        _overlap = new SequenceOverlapResolver(_sequences);
     }
 
     /// <summary>Occurs after sequence progress changes. Subscribers run outside the state lock.</summary>
@@ -111,7 +130,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         {
             ThrowIfDisposed();
             if (_overlapPolicy == SequenceOverlapPolicy.RejectAmbiguous)
-                ThrowIfAmbiguous(key, gestures);
+                _overlap.ThrowIfAmbiguous(key, gestures);
 
             if (_sequences.TryGetValue(key, out var previous))
             {
@@ -267,7 +286,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         {
             ThrowIfDisposed();
             var source = (key.Platform, key.WindowId, key.Device?.Id, key.Device?.ConnectionId ?? 0);
-            if (_source.HasValue && _source.Value != source)
+            if (_lifetime.IsCancellationRequested || (_source.HasValue && _source.Value != source))
             {
                 foreach (var registration in _sequences.Values)
                 {
@@ -275,34 +294,16 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
                     ClearProgress(registration);
                 }
             }
+            _lifetime = key.InputLifetime;
             _source = source;
             inputGeneration = _inputGeneration;
             foreach (var registration in _sequences.Values)
             {
                 var previousProgress = registration.Progress;
-                if (registration.Progress > 0
-                    && _timeProvider.GetElapsedTime(registration.LastTimestamp, timestamp) >= registration.Timeout)
+                if (SequenceMatcher.Advance(registration, gesture, timestamp, _timeProvider))
                 {
-                    registration.Progress = 0;
-                }
-
-                while (registration.Progress > 0 && registration.Sequence[registration.Progress] != gesture)
-                    registration.Progress = registration.Failure[registration.Progress - 1];
-                if (registration.Sequence[registration.Progress] == gesture)
-                {
-                    registration.Progress++;
-                    registration.LastTimestamp = timestamp;
-                    if (registration.Progress == registration.Sequence.Length)
-                    {
-                        completedRegistrations ??= [];
-                        completedRegistrations.Add(registration);
-                    }
-                }
-                else
-                {
-                    registration.Progress = registration.Sequence[0] == gesture ? 1 : 0;
-                    if (registration.Progress > 0)
-                        registration.LastTimestamp = timestamp;
+                    completedRegistrations ??= [];
+                    completedRegistrations.Add(registration);
                 }
 
                 progressChanged |= previousProgress != registration.Progress;
@@ -314,29 +315,23 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
             {
                 foreach (var completed in completedRegistrations)
                 {
-                    completed.Progress = 0;
+                    completed.Progress = completed.Failure[^1];
                     completed.PartialTimer?.Dispose();
                     completed.PartialTimer = null;
+                    if (completed.Progress > 0)
+                        SchedulePartialExpiry(completed);
                     if (_overlapPolicy == SequenceOverlapPolicy.PreferLongest)
                         progressChanged |= CancelPendingPrefixes(completed.Sequence);
                     if (_overlapPolicy == SequenceOverlapPolicy.PreferLongest
-                        && HasActiveLongerCandidate(completed))
+                        && _overlap.HasActiveLongerCandidate(completed))
                     {
                         SetPendingCompletion(completed);
                         progressChanged = true;
                         continue;
                     }
 
-                    if (_overlapPolicy == SequenceOverlapPolicy.PreferLongest)
-                        progressChanged |= CancelPendingPrefixes(completed.Sequence);
-
                     completedActions ??= [];
                     completedActions.Add(completed);
-                    if (_overlapPolicy == SequenceOverlapPolicy.ExecuteImmediately)
-                    {
-                        completed.Progress = completed.Failure[^1];
-                        if (completed.Progress > 0) SchedulePartialExpiry(completed);
-                    }
                 }
             }
 
@@ -344,7 +339,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
             {
                 foreach (var registration in _sequences.Values)
                 {
-                    if (!registration.IsCompletionPending || HasActiveLongerCandidate(registration))
+                    if (!registration.IsCompletionPending || _overlap.HasActiveLongerCandidate(registration))
                         continue;
 
                     TakePendingCompletion(registration, ref completedActions);
@@ -360,53 +355,8 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         {
             key.Handled |= completedRegistrations is { Count: > 0 };
             foreach (var action in completedActions)
-                DispatchAction(action, inputGeneration);
+                DispatchAction(action, inputGeneration, key.InputLifetime);
         }
-    }
-
-    private void ThrowIfAmbiguous(string replacementKey, KeyGesture[] sequence)
-    {
-        foreach (var registration in _sequences.Values)
-        {
-            if (registration.Key == replacementKey)
-                continue;
-            if (IsStrictPrefix(sequence, registration.Sequence)
-                || IsStrictPrefix(registration.Sequence, sequence))
-            {
-                throw new InvalidOperationException(
-                    $"The sequence '{string.Join(", ", sequence)}' overlaps " +
-                    $"with '{string.Join(", ", registration.Sequence)}'.");
-            }
-        }
-    }
-
-    private bool HasActiveLongerCandidate(SequenceRegistration shorter)
-    {
-        foreach (var candidate in _sequences.Values)
-        {
-            if (ReferenceEquals(candidate, shorter)
-                || candidate.Progress < shorter.Sequence.Length
-                || !IsStrictPrefix(shorter.Sequence, candidate.Sequence))
-            {
-                continue;
-            }
-            return true;
-        }
-        return false;
-    }
-
-    private static bool IsStrictPrefix(
-        IReadOnlyList<KeyGesture> prefix,
-        IReadOnlyList<KeyGesture> sequence)
-    {
-        if (prefix.Count >= sequence.Count)
-            return false;
-        for (var index = 0; index < prefix.Count; index++)
-        {
-            if (prefix[index] != sequence[index])
-                return false;
-        }
-        return true;
     }
 
     private void SetPendingCompletion(SequenceRegistration registration)
@@ -430,6 +380,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         SequenceRegistration? action = null;
         ITimer? elapsedTimer = null;
         var changed = false;
+        CancellationToken lifetime;
         long inputGeneration;
         lock (_lockObject)
         {
@@ -442,6 +393,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
                 return;
             }
 
+            lifetime = _lifetime;
             current.IsCompletionPending = false;
             elapsedTimer = current.PendingTimer;
             current.PendingTimer = null;
@@ -451,7 +403,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
 
             foreach (var candidate in _sequences.Values)
             {
-                if (!IsStrictPrefix(current.Sequence, candidate.Sequence))
+                if (!SequenceOverlapResolver.IsStrictPrefix(current.Sequence, candidate.Sequence))
                     continue;
                 changed |= HasProgress(candidate);
                 ClearProgress(candidate);
@@ -461,7 +413,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         elapsedTimer?.Dispose();
         if (changed)
             RaiseProgressChanged();
-        DispatchAction(action, inputGeneration);
+        DispatchAction(action, inputGeneration, lifetime);
     }
 
     private bool CancelPendingPrefixes(IReadOnlyList<KeyGesture> completedSequence)
@@ -470,7 +422,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         foreach (var registration in _sequences.Values)
         {
             if (!registration.IsCompletionPending
-                || !IsStrictPrefix(registration.Sequence, completedSequence))
+                || !SequenceOverlapResolver.IsStrictPrefix(registration.Sequence, completedSequence))
             {
                 continue;
             }
@@ -519,11 +471,11 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         }, "SequenceProgress");
     }
 
-    private void DispatchAction(SequenceRegistration registration, long generation)
+    private void DispatchAction(SequenceRegistration registration, long generation, CancellationToken lifetime)
     {
         Execution.Dispatch(registration.Action, "SequenceAction", () =>
         {
-            lock (_lockObject) return !_isDisposed && generation == _inputGeneration
+            lock (_lockObject) return !lifetime.IsCancellationRequested && !_isDisposed && generation == _inputGeneration
                 && _sequences.TryGetValue(registration.Key, out var current) && current.Id == registration.Id;
         });
     }
@@ -556,7 +508,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         return string.Join('\u001F', sequence);
     }
 
-    private void UnregisterSequence(string key, long registrationId)
+    internal void UnregisterSequence(string key, long registrationId)
     {
         var progressChanged = false;
         lock (_lockObject)
@@ -591,63 +543,5 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         }
 
         GC.SuppressFinalize(this);
-    }
-
-    private sealed class SequenceRegistration(
-        long id,
-        string key,
-        KeyGesture[] sequence,
-        Action action,
-        TimeSpan timeout)
-    {
-        public long Id { get; } = id;
-        public string Key { get; } = key;
-        public KeyGesture[] Sequence { get; } = sequence;
-        public int[] Failure { get; } = BuildFailure(sequence);
-        public Action Action { get; } = action;
-        public TimeSpan Timeout { get; } = timeout;
-        public int Progress { get; set; }
-        public long LastTimestamp { get; set; }
-        public bool IsCompletionPending { get; set; }
-        public ITimer? PendingTimer { get; set; }
-        public ITimer? PartialTimer { get; set; }
-        public long TimerGeneration { get; set; }
-        public long PartialGeneration { get; set; }
-
-        private static int[] BuildFailure(KeyGesture[] gestures)
-        {
-            var result = new int[gestures.Length];
-            for (int i = 1, length = 0; i < gestures.Length; i++)
-            {
-                while (length > 0 && gestures[i] != gestures[length]) length = result[length - 1];
-                if (gestures[i] == gestures[length]) length++;
-                result[i] = length;
-            }
-            return result;
-        }
-    }
-
-    private sealed record PendingCompletionState(
-        KeySequenceHandler Owner,
-        SequenceRegistration Registration,
-        long Generation);
-
-    private sealed class SequenceRegistrationToken : IDisposable
-    {
-        private KeySequenceHandler? _owner;
-        private readonly string _key;
-        private readonly long _registrationId;
-
-        public SequenceRegistrationToken(KeySequenceHandler owner, string key, long registrationId)
-        {
-            _owner = owner;
-            _key = key;
-            _registrationId = registrationId;
-        }
-
-        public void Dispose()
-        {
-            Interlocked.Exchange(ref _owner, null)?.UnregisterSequence(_key, _registrationId);
-        }
     }
 }

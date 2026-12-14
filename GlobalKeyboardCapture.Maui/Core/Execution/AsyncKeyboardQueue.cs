@@ -28,7 +28,12 @@ internal sealed class AsyncKeyboardQueue
     }
 
     public Task Completion { get; }
-    public bool TryEnqueue(KeyEventArgs key) => _channel.Writer.TryWrite(key.CreateSnapshot());
+    public bool TryEnqueue(KeyEventArgs key)
+    {
+        var snapshot = key.CreateSnapshot();
+        snapshot.InputLifetime = key.InputLifetime;
+        return _channel.Writer.TryWrite(snapshot);
+    }
 
     public void Reset()
     {
@@ -52,7 +57,10 @@ internal sealed class AsyncKeyboardQueue
             lock (_gate)
             {
                 if (_disposed || !_channel.Reader.TryRead(out key)) continue;
-                _current = cancellation = new CancellationTokenSource();
+                if (key.InputLifetime.IsCancellationRequested) continue;
+                _current = cancellation = key.InputLifetime.CanBeCanceled
+                    ? CancellationTokenSource.CreateLinkedTokenSource(key.InputLifetime)
+                    : new CancellationTokenSource();
             }
             try { await _execute(key, cancellation.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }

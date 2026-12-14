@@ -22,7 +22,7 @@ internal sealed class AppleKeyHandler : IPlatformKeyHandler, IDisposable
 
     private readonly object _lockObject = new();
     private readonly HashSet<object> _platformViews = new(ReferenceEqualityComparer.Instance);
-    private readonly KeyHandlerOptions _options;
+    private readonly CaptureSettings _options;
     private Action<KeyEventArgs>? _onKeyPressed;
     private Action<KeyboardDiagnosticEventArgs>? _onDiagnostic;
     private NSObject? _connectObserver;

@@ -18,7 +18,7 @@ internal sealed class AndroidKeyHandler : IPlatformKeyHandler, IDisposable
 
     private readonly object _lockObject = new();
     private readonly KeyboardDeviceRegistry _devices = new();
-    private readonly KeyHandlerOptions _options;
+    private readonly CaptureSettings _options;
     private Action<KeyEventArgs>? _onKeyPressed;
     private Action<KeyboardDiagnosticEventArgs>? _onDiagnostic;
     private long _windowId;

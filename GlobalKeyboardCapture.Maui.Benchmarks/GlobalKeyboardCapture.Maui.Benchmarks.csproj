@@ -15,11 +15,10 @@
     <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\*.cs" Link="Linked\Interfaces\%(Filename)%(Extension)" />
     <Compile Include="..\GlobalKeyboardCapture.Maui\Configuration\BarcodeScannerProfile.cs" Link="Linked\Configuration\BarcodeScannerProfile.cs" />
     <Compile Include="..\GlobalKeyboardCapture.Maui\Configuration\KeyHandlerOptions.cs" Link="Linked\Configuration\KeyHandlerOptions.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Services\KeyHandlerService.cs" Link="Linked\Services\KeyHandlerService.cs" />
+    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Capture\**\*.cs" Link="Linked\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\GlobalKeyboardCapture.Maui\Features\**\*.cs" Link="Linked\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Services\KeyboardMetricsRecorder.cs" Link="Linked\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Services\KeyboardMetrics.cs" Link="Linked\Services\KeyboardMetrics.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Handlers\BarcodeHandler.cs" Link="Linked\Handlers\BarcodeHandler.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Handlers\HotkeyHandler.cs" Link="Linked\Handlers\HotkeyHandler.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Handlers\KeySequenceHandler.cs" Link="Linked\Handlers\KeySequenceHandler.cs" />
   </ItemGroup>
 
   <ItemGroup>
