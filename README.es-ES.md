@@ -11,7 +11,7 @@ Captura de teclado físico en toda la aplicación para .NET MAUI, con atajos tip
 
 > Los manejadores normales reciben teclas mientras una ventana de la aplicación está activa. `IGlobalHotkeyService` es una función independiente, exclusiva de Windows, que puede activarse cuando otra aplicación tiene el foco.
 
-Guías y referencia de la API: [documentación del proyecto](https://afernandes.github.io/GlobalKeyboardCapture.Maui/). [NuGet 2.0.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.0.0) · [Notas de la versión](https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.0.0) · [Wiki en portugués](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki). La [versión en inglés](README.md) contiene ejemplos completos de las funciones avanzadas.
+Guías y referencia de la API: [documentación del proyecto](https://afernandes.github.io/GlobalKeyboardCapture.Maui/). [NuGet 2.2.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.2.0) · [Notas de la versión](https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.2.0) · [Wiki en portugués](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki). La [versión en inglés](README.md) contiene ejemplos completos de las funciones avanzadas.
 
 ## Versiones y plataformas
 
@@ -41,7 +41,7 @@ Versiones mínimas de 2.x: Android 5.0 (API 21), Windows 10 compilación 17763, 
 ## Instalación y configuración
 
 ```bash
-dotnet add package GlobalKeyboardCapture.Maui --version 2.0.0
+dotnet add package GlobalKeyboardCapture.Maui --version 2.2.0
 ```
 
 Las dos llamadas son necesarias: una conecta los eventos nativos del ciclo de vida y la otra registra los servicios.
@@ -159,6 +159,18 @@ Use `RegisterCommand("F2", viewModel.SearchCommand)` para vincular un `ICommand`
 Para una operación que acepta CancellationToken y devuelve Task, use `RegisterHotkeyAsync("F5", viewModel.RefreshAsync, KeyboardConcurrencyPolicy.KeepLatest)`. Las políticas disponibles son IgnoreWhileRunning, KeepLatest, Queue, CancelPrevious y Parallel. Observe `Execution.Failed` y libere los registros al salir.
 
 `KeyboardPageScope` sigue la visibilidad de la página. Use `IgnoreWhileFocused` para excluir controles concretos. En Windows y Android, `isolateWindow: true` limita el ámbito a una ventana ya conectada. Apple comparte la entrada entre ventanas.
+
+## Lectura asíncrona y comandos XAML en 2.2.0
+
+Configure los perfiles en `AddKeyboardHandling` e inyecte `GlobalKeyboardCapture.Maui.Handlers.BarcodeReader`. Espere a que la ventana esté conectada y cancele la operación al salir de la página.
+
+```csharp
+var result = await reader.ReadAsync(TimeSpan.FromSeconds(5), cancellationToken);
+```
+
+Compruebe `result.Status` antes de usar el valor. Para lecturas continuas, recorra `reader.ReadAllAsync(cancellationToken, capacity: 64)` con `await foreach`. Si recibe `Overflow`, verifique el último elemento confirmado antes de reiniciar el flujo.
+
+Declare `Keyboard.Bindings` en la página para asociar un gesto a un comando. Para un diálogo, cree un ámbito hijo con `CreateChildScope` y el modo `Exclusive`. Consulte los [ejemplos en inglés](README.md#page-shortcuts-and-nested-scopes) y la [guía en portugués](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki/Captura-2-2).
 
 ## Lectores, suspensión y dispositivos
 

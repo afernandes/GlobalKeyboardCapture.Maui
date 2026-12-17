@@ -19,6 +19,8 @@ Application-wide physical-keyboard capture for .NET MAUI, with typed hotkeys, ke
 |---|---|
 | Install the package and enable capture | [Setup](#installation) and [page example](#register-handlers-safely) |
 | Bind a view model or avoid duplicate refreshes | [Commands and async hotkeys](#commands-and-async-hotkeys) |
+| Wait for one code or process a stream | [Asynchronous reads](#asynchronous-barcode-reads) |
+| Isolate a dialog or bind a command in XAML | [Page shortcuts](#page-shortcuts-and-nested-scopes) |
 | Read a scanner alongside a keyboard | [Framing](#scanner-profiles) and [device routing](#route-input-by-device) |
 | Keep shortcuts out of editors and other windows | [Page focus and windows](#page-focus-and-windows) |
 | Upgrade an existing app | [Migration from 1.x](#migrating-from-1x-to-2x) |
@@ -231,6 +233,45 @@ Windows can reject a combination already owned by another process. Registration 
 
 Synchronous registration, unregistration and clearing require the owning window's dispatcher thread. From another thread, use `RegisterHotkeyAsync` with an `IKeyboardDispatcher` for that window. Off-thread token disposal queues native unregistration; it does not wait for the window to process it.
 
+## Asynchronous barcode reads
+
+Configure a [scanner profile](#scanner-profiles) in `AddKeyboardHandling`. Inject `GlobalKeyboardCapture.Maui.Handlers.BarcodeReader` and start reading once a window is attached. Each reader accepts one active operation. Cancel the page token when the page disappears.
+
+```csharp
+using GlobalKeyboardCapture.Maui.Handlers;
+
+static Task<BarcodeReadResult> ReadOneAsync(BarcodeReader reader, CancellationToken token)
+    => reader.ReadAsync(TimeSpan.FromSeconds(5), token);
+
+static async Task MonitorAsync(BarcodeReader reader, Action<BarcodeReadResult> observe,
+    CancellationToken token)
+{
+    await foreach (var result in reader.ReadAllAsync(token, capacity: 64))
+        observe(result);
+}
+```
+
+Only `Success` carries a decoded value. A rejected frame ends a single read, while a stream can receive later frames. Check `Status` for timeout, cancellation, scope closure, a selected device disconnect or unavailable capture. The input thread never waits for a slow consumer. A full queue drains pending frames, reports `Overflow` and ends the stream. Reconcile the last confirmed item before restarting. Avoid processing the same item through a second scanner handler.
+
+## Page shortcuts and nested scopes
+
+Add `xmlns:keys="clr-namespace:GlobalKeyboardCapture.Maui.Xaml;assembly=GlobalKeyboardCapture.Maui"` to the page. Place this collection inside the page before its content. The page binding context supplies an `ICommand` named `SaveCommand`.
+
+```xml
+<keys:Keyboard.Bindings>
+    <keys:KeyboardBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" Priority="20" />
+</keys:Keyboard.Bindings>
+```
+
+Bindings follow page visibility, loading and context changes. For programmatic routing, import `GlobalKeyboardCapture.Maui.Core.Execution` and create a child of the active capture scope.
+
+```csharp
+using var dialog = pageScope.CreateChildScope("Scan", CaptureScopeMode.Exclusive);
+using var registration = dialog.RegisterHandler(scanner);
+```
+
+An exclusive child reserves matching input for its subtree, even while empty. Limit the parent to the scanner device if other keyboards must remain available. Use `Shared` for normal priority order, `Bubble` to try the child before its ancestors, or `Disabled` to activate later. Disposing the parent closes its children. See the [2.2 guide](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki/Captura-2-2) for a complete dialog example.
+
 ## Scanner profiles
 
 Profiles are snapshotted when `BarcodeHandler` is created. Configure them during service registration.
@@ -317,6 +358,8 @@ void OnEntryUnfocused(object? sender, FocusEventArgs args)
 Suspension, scope deactivation and handler removal reset built-in partial scans/sequences and invalidate pending actions. Already-started actions are not forcibly aborted; custom stateful handlers can implement `IResettableKeyHandler`.
 
 ## Diagnostics and device metadata
+
+The [sample](https://github.com/afernandes/GlobalKeyboardCapture.Maui/tree/v2.2.0/GlobalKeyboardCapture.Maui.Sample) lists active bindings and conflicts, tests shortcuts and exports aggregate counters and UI timing. Use synthetic data when revealing input. Ctrl+L clears the diagnostic log.
 
 Enable diagnostics only while investigating input. Configuration is snapshotted when services/adapters are constructed; configure it before building the app. Diagnostics omit key content, native codes, flags and device identity by default.
 
