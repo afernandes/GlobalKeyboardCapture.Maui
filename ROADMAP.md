@@ -2,23 +2,19 @@
 
 ## Entregas verificadas
 
+A [versão 2.2.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.2.0) inclui leitura assíncrona, escopos hierárquicos, comandos XAML e roteamento indexado. Consulte o [PR #14](https://github.com/afernandes/GlobalKeyboardCapture.Maui/pull/14), a [CI do merge](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/50151789144) e a [publicação](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/50154540302).
+
 A [versão 2.1.0](https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.1.0) foi publicada no NuGet por Trusted Publishing. A [CI](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/49187655438) validou os quatro destinos, o runtime Windows e eventos injetados em emulador Android. O [workflow de release](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/49189126797) reutilizou o rascunho e publicou o consumidor Android com trimming. Consulte o [histórico anterior](ROADMAP.history.md).
 
-## Implementação local e critérios de liberação
+## Próximas etapas
 
-Veja o [guia de uso](docs/capture-preview.md) e a [avaliação do núcleo](docs/core-evaluation.md). As etapas abaixo descrevem o planejamento de versões, ainda sem publicação.
-
-| Etapa | Entrega | Critério para liberação |
-| --- | --- | --- |
-| 2.1.1 | Referências de desempenho e API, recuperação do NuGet, matriz de homologação | 15 casos medidos por classe, método e parâmetros, comparação com API 2.1.0 e restore isolado |
-| 2.2 | Leitura individual e contínua, escopos filhos, comandos XAML | Testes de cancelamento, ordem, pressão da fila, hierarquia, navegação e bindings |
-| 2.3 | Diagnóstico, propriedades, estresse e avaliação de índices | Nenhuma entrada sensível no relatório padrão, sem indisponibilidade após descarte, comparação com despacho linear |
-| Experimental | Source generator e GS1 opcionais | Diagnósticos de compilação, exemplos compilados, regras e vetores GS1 documentados |
-| Avaliação de 3.x | Biblioteca de núcleo independente | Verificar identidade de tipos, consumidores binários, trimming e viabilidade de encaminhamento antes de mover APIs |
+- Registrar evidências por aparelho na [matriz de homologação](docs/hardware-matrix.md).
+- Validar os projetos experimentais GS1 e Generators em consumidores antes de considerar sua publicação independente.
+- Manter o núcleo privado até concluir os [critérios de compatibilidade](docs/core-evaluation.md).
 
 ## Quinze itens em ordem de implementação
 
-| Item | Resultado local | Verificação ou limite |
+| Item | Resultado | Verificação ou limite |
 | --- | --- | --- |
 | 1 | [Referência de desempenho](docs/metrics.md) com 15 casos | Comparação de relatórios reais e testes de rejeição de referências incompatíveis |
 | 2 | API pública comparada com 2.1.0 | Validação estrita nos quatro destinos com adições enumeradas |
