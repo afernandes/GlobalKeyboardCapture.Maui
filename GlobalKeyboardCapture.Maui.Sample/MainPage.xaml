@@ -2,8 +2,17 @@
 <ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:local="clr-namespace:GlobalKeyboardCapture.Maui.Sample"
+    xmlns:keys="clr-namespace:GlobalKeyboardCapture.Maui.Xaml;assembly=GlobalKeyboardCapture.Maui"
     x:Class="GlobalKeyboardCapture.Maui.Sample.MainPage"
     Title="Keyboard diagnostics">
+
+    <keys:Keyboard.Bindings>
+        <keys:KeyboardBinding x:DataType="local:MainPage"
+                              Gesture="Ctrl+L"
+                              Priority="20"
+                              Command="{Binding ClearLogCommand}" />
+    </keys:Keyboard.Bindings>
 
     <ScrollView>
         <VerticalStackLayout
@@ -42,6 +51,16 @@
             <Border Padding="16" StrokeShape="RoundRectangle 12">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="Live key event" FontSize="20" FontAttributes="Bold" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <Label Text="Reveal test input on screen" VerticalOptions="Center" />
+                        <Switch x:Name="RevealSwitch" Grid.Column="1" Toggled="OnRevealChanged" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Entry x:Name="ProbeInput" Placeholder="Try a shortcut, e.g. Ctrl+S" />
+                        <Button Grid.Column="1" Text="Test shortcut" Clicked="OnTestShortcut" />
+                    </Grid>
+                    <Label x:Name="ProbeResult" Text="Enable input display to test a shortcut." />
+                    <Label Text="Use synthetic codes only. Keep input hidden when working with personal data." FontSize="13" />
                     <Label
                         x:Name="KeyPressedLabel"
                         Text="Press a physical keyboard key…"
@@ -87,6 +106,20 @@
                     <Label
                         x:Name="ScanMetadataLabel"
                         Text="Profile: Retail (Enter terminator, 5–128 characters, speed validation)." />
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Padding="16" StrokeShape="RoundRectangle 12">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Capture health" FontSize="20" FontAttributes="Bold" />
+                    <Label Text="Dispatch to UI" FontAttributes="Bold" />
+                    <Label x:Name="LatencyLabel" Text="Waiting for keyboard input" />
+                    <Label x:Name="DevicesLabel" LineBreakMode="WordWrap" />
+                    <Label x:Name="BindingsLabel" LineBreakMode="WordWrap" />
+                    <Label x:Name="ConflictsLabel" LineBreakMode="WordWrap" />
+                    <Button Text="Inspect active shortcuts" Clicked="OnInspectClicked" />
+                    <Button Text="Copy anonymous counters as JSON" Clicked="OnExportClicked" />
+                    <Label Text="Ctrl+L clears the diagnostic stream." FontSize="13" />
                 </VerticalStackLayout>
             </Border>
 

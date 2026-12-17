@@ -9,68 +9,6 @@ public readonly record struct KeyGesture
 {
     private const int INITIAL_STRING_CAPACITY = 32;
 
-    private static readonly Dictionary<string, KeyModifiers> ModifierNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Ctrl"] = KeyModifiers.Control,
-        ["Control"] = KeyModifiers.Control,
-        ["Alt"] = KeyModifiers.Alt,
-        ["Shift"] = KeyModifiers.Shift,
-        ["Win"] = KeyModifiers.Meta,
-        ["Windows"] = KeyModifiers.Meta,
-        ["Meta"] = KeyModifiers.Meta,
-        ["Command"] = KeyModifiers.Meta,
-        ["Cmd"] = KeyModifiers.Meta
-    };
-
-    private static readonly Dictionary<string, KeyboardKey> NamedKeys = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Enter"] = KeyboardKey.Enter,
-        ["Return"] = KeyboardKey.Enter,
-        ["Tab"] = KeyboardKey.Tab,
-        ["Backspace"] = KeyboardKey.Backspace,
-        ["Delete"] = KeyboardKey.Delete,
-        ["Del"] = KeyboardKey.Delete,
-        ["Escape"] = KeyboardKey.Escape,
-        ["Esc"] = KeyboardKey.Escape,
-        ["Space"] = KeyboardKey.Space,
-        ["Spacebar"] = KeyboardKey.Space,
-        ["Insert"] = KeyboardKey.Insert,
-        ["Ins"] = KeyboardKey.Insert,
-        ["Up"] = KeyboardKey.Up,
-        ["ArrowUp"] = KeyboardKey.Up,
-        ["Down"] = KeyboardKey.Down,
-        ["ArrowDown"] = KeyboardKey.Down,
-        ["Left"] = KeyboardKey.Left,
-        ["ArrowLeft"] = KeyboardKey.Left,
-        ["Right"] = KeyboardKey.Right,
-        ["ArrowRight"] = KeyboardKey.Right,
-        ["Home"] = KeyboardKey.Home,
-        ["End"] = KeyboardKey.End,
-        ["PageUp"] = KeyboardKey.PageUp,
-        ["PgUp"] = KeyboardKey.PageUp,
-        ["PageDown"] = KeyboardKey.PageDown,
-        ["PgDn"] = KeyboardKey.PageDown,
-        ["CapsLock"] = KeyboardKey.CapsLock,
-        ["NumLock"] = KeyboardKey.NumLock,
-        ["ScrollLock"] = KeyboardKey.ScrollLock,
-        ["PrintScreen"] = KeyboardKey.PrintScreen,
-        ["PrtSc"] = KeyboardKey.PrintScreen,
-        ["PauseBreak"] = KeyboardKey.PauseBreak,
-        ["Pause"] = KeyboardKey.PauseBreak,
-        ["Menu"] = KeyboardKey.Menu,
-        ["VolumeUp"] = KeyboardKey.VolumeUp,
-        ["VolumeDown"] = KeyboardKey.VolumeDown,
-        ["VolumeMute"] = KeyboardKey.VolumeMute,
-        ["Mute"] = KeyboardKey.VolumeMute,
-        ["Back"] = KeyboardKey.Back,
-        ["Forward"] = KeyboardKey.Forward,
-        ["Search"] = KeyboardKey.Search,
-        ["MediaPlayPause"] = KeyboardKey.MediaPlayPause,
-        ["MediaStop"] = KeyboardKey.MediaStop,
-        ["MediaNext"] = KeyboardKey.MediaNext,
-        ["MediaPrevious"] = KeyboardKey.MediaPrevious
-    };
-
     /// <summary>Gets the platform-neutral logical key.</summary>
     public KeyboardKey Key { get; }
 
@@ -135,45 +73,7 @@ public readonly record struct KeyGesture
     public static bool TryParse(string? value, out KeyGesture gesture)
     {
         gesture = default;
-        if (string.IsNullOrEmpty(value))
-            return false;
-
-        // Preserve a literal final Unicode separator, even after a modifier.
-        var separator = value[^1] != ' ' && char.IsWhiteSpace(value[^1]) && !char.IsControl(value[^1])
-            && (value.Length == 1 || value[^2] == '+');
-        var text = separator ? value : value.Trim();
-        if (text.Length == 1 && (separator || text[0] == '+'))
-        {
-            gesture = new KeyGesture(text[0]);
-            return true;
-        }
-
-        var literal = separator || text.EndsWith("++", StringComparison.Ordinal);
-        var tokenText = literal ? text[..^2] : text;
-        var tokens = tokenText.Split('+', StringSplitOptions.TrimEntries);
-        if (tokens.Length == 0 || tokens.Any(string.IsNullOrEmpty))
-            return false;
-
-        var modifiers = KeyModifiers.None;
-        KeyboardKey mainKey = KeyboardKey.None;
-        char? character = literal ? text[^1] : null;
-
-        foreach (var token in tokens)
-        {
-            if (ModifierNames.TryGetValue(token, out var modifier))
-            {
-                modifiers |= modifier;
-                continue;
-            }
-
-            if (mainKey != KeyboardKey.None || character.HasValue)
-                return false;
-
-            if (!TryParseMainKey(token, out mainKey, out character))
-                return false;
-        }
-
-        if (mainKey == KeyboardKey.None && !character.HasValue)
+        if (!KeyGestureSyntax.TryParse(value, out var mainKey, out var character, out var modifiers))
             return false;
 
         gesture = character.HasValue
@@ -307,39 +207,6 @@ public readonly record struct KeyGesture
             KeyboardKey.MediaPrevious => "MediaPrevious",
             _ => string.Empty
         };
-    }
-
-    private static bool TryParseMainKey(string token, out KeyboardKey key, out char? character)
-    {
-        character = null;
-        if (NamedKeys.TryGetValue(token, out key))
-            return true;
-        if (TryParseFunctionKey(token, out key))
-            return true;
-        if (token.Equals("Plus", StringComparison.OrdinalIgnoreCase)
-            || token.Equals("OemPlus", StringComparison.OrdinalIgnoreCase)
-            || token.Equals("Add", StringComparison.OrdinalIgnoreCase))
-        {
-            key = KeyboardKey.Character;
-            character = '+';
-            return true;
-        }
-        if (token.Equals("Minus", StringComparison.OrdinalIgnoreCase)
-            || token.Equals("OemMinus", StringComparison.OrdinalIgnoreCase))
-        {
-            key = KeyboardKey.Character;
-            character = '-';
-            return true;
-        }
-        if (token.Length == 1 && !char.IsControl(token[0]) && !char.IsSurrogate(token[0]))
-        {
-            key = KeyboardKey.Character;
-            character = token[0];
-            return true;
-        }
-
-        key = KeyboardKey.None;
-        return false;
     }
 
     private static void ValidateModifiers(KeyModifiers modifiers)

@@ -12,6 +12,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
 {
     private readonly object _lockObject = new();
     private readonly KeyboardEventPipeline _pipeline;
+    private CaptureScope[] _routingScopes = [];
     private readonly HandlerRegistry _registry = new();
     private long _generation;
     private readonly IPlatformKeyHandler _platformHandler;
@@ -41,6 +42,18 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
                 Capabilities = _platformHandler.Capabilities
             };
         }
+    }
+
+    /// <summary>Gets a detached snapshot of active bindings exposed by registered providers.</summary>
+    public IReadOnlyList<KeyBinding> GetRegisteredBindings()
+    {
+        HandlerRegistration[] registrations;
+        lock (_lockObject) registrations = _registry.Snapshot;
+        var bindings = new List<KeyBinding>();
+        foreach (var entry in registrations)
+            if (entry.Active && entry.Scope is not { IsEnabled: false } && entry.Handler is IKeyBindingProvider provider)
+                bindings.AddRange(provider.RegisteredBindings);
+        return bindings;
     }
 
     /// <summary>Reports potential overlaps across active command handlers. Device-filter intersection is not inferred.</summary>
@@ -188,6 +201,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
             KeyboardMetricsRecorder.RecordEventReceived(key.IsRepeat);
 
         HandlerRegistration[] currentHandlers;
+        CaptureScope[] routingScopes;
         long generation;
         var isSuspended = false;
         lock (_lockObject)
@@ -198,7 +212,9 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
             if (_isDisposed) return;
             isSuspended = _activeSuspensions.Count > 0;
             generation = _generation;
-            currentHandlers = _registry.Snapshot;
+            currentHandlers = _options.EnableDiagnostics || metricsEnabled
+                ? _registry.Snapshot : _registry.Select(key.Device?.Id);
+            routingScopes = _routingScopes;
             key.InputLifetime = _platformViews.Lifetime(key.WindowId);
             if (key.InputLifetime.IsCancellationRequested) return;
         }
@@ -250,7 +266,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         if (metricsEnabled)
             KeyboardMetricsRecorder.RecordEventDispatched();
 
-        _pipeline.Dispatch(currentHandlers, key, generation, ref _generation);
+        _pipeline.Dispatch(currentHandlers, key, generation, ref _generation, ScopeRoute.Select(routingScopes, key));
     }
 
     private bool TryEnqueue(HandlerRegistration registration, KeyEventArgs key, long generation)
@@ -575,10 +591,25 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
     }
 
+    internal CancellationToken InputLifetime(long id)
+    {
+        lock (_lockObject) return _platformViews.Lifetime(id);
+    }
+
+    internal void TrackChild(CaptureScope child)
+    {
+        lock (_lockObject)
+        {
+            ThrowIfDisposed();
+            if (child.Mode is CaptureScopeMode.Exclusive or CaptureScopeMode.Bubble)
+                _routingScopes = [.. _routingScopes, child];
+        }
+    }
+
     internal void ResetScope(CaptureScope scope)
     {
         HandlerRegistration[] registrations;
-        lock (_lockObject) registrations = _registry.Snapshot.Where(item => ReferenceEquals(item.Scope, scope)).ToArray();
+        lock (_lockObject) registrations = _registry.Snapshot.Where(item => item.Scope?.IsWithin(scope) == true).ToArray();
         foreach (var registration in registrations) ResetRegistration(registration);
     }
 
@@ -587,6 +618,8 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         HandlerRegistration[] registrations;
         lock (_lockObject)
         {
+            if (scope.Mode is CaptureScopeMode.Exclusive or CaptureScopeMode.Bubble)
+                _routingScopes = Array.FindAll(_routingScopes, candidate => candidate != scope);
             registrations = _registry.Snapshot.Where(item => ReferenceEquals(item.Scope, scope)).ToArray();
             TrackRemoval(registrations);
         }
@@ -666,6 +699,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
             if (_isDisposed)
                 return;
             _isDisposed = true;
+            _routingScopes = [];
             shouldDispose = disposing;
             registrations = _registry.Snapshot;
             Interlocked.Increment(ref _generation);

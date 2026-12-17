@@ -5,7 +5,7 @@ Instale o pacote e configure as duas partes obrigatórias no `MauiProgram.cs`: l
 Este guia descreve o código da linha 2.x, inclusive alterações em **Unreleased**. A versão abaixo é a versão-alvo do projeto, não uma confirmação de publicação no NuGet. Confira o changelog da versão efetivamente instalada; para validar código ainda não publicado, use o ProjectReference do sample.
 
 ```xml
-<PackageReference Include="GlobalKeyboardCapture.Maui" Version="2.0.0" />
+<PackageReference Include="GlobalKeyboardCapture.Maui" Version="2.2.0" />
 ```
 
 ```csharp

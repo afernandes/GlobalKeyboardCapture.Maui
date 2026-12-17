@@ -21,55 +21,16 @@
     <None Include="../docs/snippets/CheckoutPage.cs" Link="Documentation/CheckoutPage.cs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!--
-    The library multi-targets only MAUI platform TFMs (net10.0-android / -windows10...).
-    A plain net10.0 test project cannot ProjectReference a MAUI lib directly, so we
-    link the platform-agnostic source files and provide a tiny MainThread shim. This
-    keeps tests fast and runnable on any OS while still exercising the real production
-    code path for the logic under test.
-  -->
+  <!-- The private probe compiles shared sources once without MAUI workloads. -->
   <ItemGroup>
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Execution\*.cs" Link="Linked\Execution\%(Filename)%(Extension)" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Mapping\AppleKeyMapper.cs" Link="Linked\AppleKeyMapper.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Mapping\PlatformKeyMapper.cs" Link="Linked\PlatformKeyMapper.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyEventArgs.cs" Link="Linked\KeyEventArgs.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\BarcodeScanResult.cs" Link="Linked\BarcodeScanResult.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyboardDeviceInfo.cs" Link="Linked\KeyboardDeviceInfo.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyboardDeviceFilter.cs" Link="Linked\KeyboardDeviceFilter.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyboardDiagnosticEventArgs.cs" Link="Linked\KeyboardDiagnosticEventArgs.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyboardEventType.cs" Link="Linked\KeyboardEventType.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyboardKey.cs" Link="Linked\KeyboardKey.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyboardPlatform.cs" Link="Linked\KeyboardPlatform.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyboardLayoutTranslationContext.cs" Link="Linked\KeyboardLayoutTranslationContext.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyGesture.cs" Link="Linked\KeyGesture.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyLocation.cs" Link="Linked\KeyLocation.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeyModifiers.cs" Link="Linked\KeyModifiers.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\KeySequenceProgress.cs" Link="Linked\KeySequenceProgress.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\SequenceOverlapPolicy.cs" Link="Linked\SequenceOverlapPolicy.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\IKeyHandler.cs" Link="Linked\IKeyHandler.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\IAsyncKeyHandler.cs" Link="Linked\IAsyncKeyHandler.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Capture\**\*.cs" Link="Linked\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Features\**\*.cs" Link="Linked\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Services\KeyboardMetricsRecorder.cs" Link="Linked\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\ILifecycleHandler.cs" Link="Linked\ILifecycleHandler.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\IKeyboardCaptureScope.cs" Link="Linked\IKeyboardCaptureScope.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\IGlobalHotkeyService.cs" Link="Linked\IGlobalHotkeyService.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\IPlatformKeyHandler.cs" Link="Linked\IPlatformKeyHandler.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\IPlatformViewLifecycleSink.cs" Link="Linked\IPlatformViewLifecycleSink.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\IKeyboardLayoutTranslator.cs" Link="Linked\IKeyboardLayoutTranslator.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\IKeyHandlerService.cs" Link="Linked\IKeyHandlerService.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Services\KeyboardMetrics.cs" Link="Linked\KeyboardMetrics.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Services\KeyboardLayoutTranslationCache.cs" Link="Linked\KeyboardLayoutTranslationCache.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Services\UnsupportedGlobalHotkeyService.cs" Link="Linked\UnsupportedGlobalHotkeyService.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Services\NoOpPlatformKeyHandler.cs" Link="Linked\NoOpPlatformKeyHandler.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Configuration\KeyHandlerOptions.cs" Link="Linked\KeyHandlerOptions.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Configuration\BarcodeScannerProfile.cs" Link="Linked\BarcodeScannerProfile.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Handlers\KeyHandlerLifecycleHandler.cs" Link="Linked\KeyHandlerLifecycleHandler.cs" />
+    <ProjectReference Include="../GlobalKeyboardCapture.GS1/GlobalKeyboardCapture.GS1.csproj" />
+    <ProjectReference Include="../GlobalKeyboardCapture.Generators/GlobalKeyboardCapture.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Compile Include="..\docs\snippets\ScenarioExamples.cs" Link="Documentation\ScenarioExamples.cs" />
   </ItemGroup>
 
   <ItemGroup>
-    <Using Include="Microsoft.Maui.ApplicationModel" />
+    <ProjectReference Include="../eng/GlobalKeyboardCapture.Core.Probe/GlobalKeyboardCapture.Core.Probe.csproj" />
+    <Compile Include="../GlobalKeyboardCapture.Maui.Sample/Diagnostics/CaptureStatistics.cs" Link="Sample/CaptureStatistics.cs" />
     <Using Include="Xunit" />
     <Using Include="FluentAssertions" />
   </ItemGroup>

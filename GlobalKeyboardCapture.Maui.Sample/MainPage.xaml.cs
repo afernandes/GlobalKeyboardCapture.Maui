@@ -1,4 +1,6 @@
-﻿using System.Collections.ObjectModel;
+﻿using System.Diagnostics;
+using GlobalKeyboardCapture.Maui.Sample.Diagnostics;
+using System.Collections.ObjectModel;
 using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
 using GlobalKeyboardCapture.Maui.Handlers;
@@ -23,7 +25,13 @@ public partial class MainPage : ContentPage
     private IKeyboardCaptureScope? _pageScope;
     private IDisposable? _captureSuspension;
     private IDisposable? _globalHotkeyRegistration;
+    private readonly CaptureStatistics _statistics = new();
     private int _counter;
+    private volatile bool _reveal;
+    private KeyGesture? _probe;
+    private int _visibilityGeneration;
+
+    public System.Windows.Input.ICommand ClearLogCommand { get; }
 
     public MainPage(
         IKeyHandlerService keyHandlerService,
@@ -31,7 +39,12 @@ public partial class MainPage : ContentPage
         IKeyboardDeviceService devices,
         KeyboardHandlerFactory handlerFactory)
     {
+        ClearLogCommand = new Command(() => _diagnostics.Clear());
         InitializeComponent();
+        BindingContext = this;
+#if KEYBOARD_INTEGRATION
+        RevealSwitch.IsToggled = true;
+#endif
 
         _devices = devices;
         _keyHandlerService = keyHandlerService;
@@ -76,7 +89,7 @@ public partial class MainPage : ContentPage
 #if WINDOWS
         WindowsRuntimeIntegration.TryStart(this, _keyHandlerService, _globalHotkeyService);
 #endif
-#if ANDROID
+#if ANDROID && KEYBOARD_INTEGRATION
         Android.Util.Log.Info(
             "GKC.Integration",
             $"Ready;Views={_keyHandlerService.PlatformViewCount}");
@@ -85,6 +98,7 @@ public partial class MainPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        RevealSwitch.IsToggled = false;
         ReleaseCaptureSuspension();
         _globalHotkeyRegistration?.Dispose();
         _globalHotkeyRegistration = null;
@@ -169,25 +183,91 @@ public partial class MainPage : ContentPage
 
     private void OnKeyPressed(object? sender, KeyEventArgs key)
     {
+        var started = Stopwatch.GetTimestamp();
+        var generation = Volatile.Read(ref _visibilityGeneration);
+        var visible = _reveal && key.FocusKind != KeyboardFocusKind.Password;
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            KeyPressedLabel.Text = string.IsNullOrEmpty(key.ToString()) ? "(modifier only)" : key.ToString();
-            var device = key.Device is null
-                ? "unknown device"
-                : $"device {key.Device.Id} ({key.Device.Name ?? "unnamed"})";
-            KeyMetadataLabel.Text =
-                $"{key.Platform} · {key.EventType} · native={key.NativeKeyCode} · scan={key.NativeScanCode} · " +
-                $"location={key.Location} · repeat={key.RepeatCount} · {device}";
+            if (_pageScope is null || generation != _visibilityGeneration) return;
+            if (visible && _probe is { } target && key.EventType == KeyboardEventType.KeyDown
+                && KeyGesture.TryFromEvent(key, out var actual))
+            {
+                ProbeResult.Text = actual == target ? $"Matched {target}" : $"Received {actual} · waiting for {target}";
+                if (actual == target) _probe = null;
+            }
+            LatencyLabel.Text = _statistics.ObserveDispatch(started);
+            var displayText = key.Key is KeyboardKey.Character or KeyboardKey.None ? key.Text : null;
+            KeyPressedLabel.Text = visible ? DisplayControls(displayText ?? key.ToString()) : "Input hidden";
+            KeyMetadataLabel.Text = visible
+                ? $"{key.Platform} · {key.EventType} · native={key.NativeKeyCode} · scan={key.NativeScanCode} · location={key.Location} · device={key.Device?.Id}"
+                : $"{key.Platform} · {key.EventType}";
         });
+    }
+
+    private static string DisplayControls(string text) =>
+        string.Concat(text.Select(c => char.IsControl(c) ? $"<U+{(int)c:X4}>" : c.ToString()));
+
+    private void OnTestShortcut(object? sender, EventArgs args)
+    {
+        _probe = null;
+        if (!_reveal) ProbeResult.Text = "Enable input display to test a shortcut.";
+        else if (!KeyGesture.TryParse(ProbeInput.Text, out var gesture)) ProbeResult.Text = "Enter a valid shortcut.";
+        else
+        {
+            ProbeInput.Unfocus();
+            _probe = gesture;
+            ProbeResult.Text = $"Waiting for {gesture}";
+        }
+    }
+
+    private void OnRevealChanged(object? sender, ToggledEventArgs args)
+    {
+        _reveal = args.Value;
+        Interlocked.Increment(ref _visibilityGeneration);
+        if (_reveal) return;
+        _probe = null;
+        ProbeInput.Text = string.Empty;
+        ProbeResult.Text = "Enable input display to test a shortcut.";
+        KeyPressedLabel.Text = "Input hidden";
+        KeyMetadataLabel.Text = string.Empty;
+        ScannedCodeLabel.Text = "Input hidden";
+        ScanMetadataLabel.Text = string.Empty;
+    }
+
+    private void OnInspectClicked(object? sender, EventArgs args) => Inspect();
+
+    private void Inspect()
+    {
+        DevicesLabel.Text = !_devices.IsSupported ? "Keyboard inventory unavailable on this platform"
+            : "Devices · " + string.Join(", ", _devices.Devices.Select(d => $"#{d.Id} {(d.IsExternal ? "external" : "internal")}"));
+        if (_keyHandlerService is not Core.Services.KeyHandlerService service) return;
+        BindingsLabel.Text = "Active shortcuts · " + string.Join(", ", service.GetRegisteredBindings()
+            .Select(binding => binding.Location is null ? binding.Gesture.ToString() : $"{binding.Gesture} ({binding.Location})"));
+        var conflicts = service.GetBindingConflicts();
+        ConflictsLabel.Text = conflicts.Count == 0 ? "No overlapping shortcuts"
+            : "Potential conflicts · " + string.Join(", ", conflicts.Select(c => c.First.Gesture));
+    }
+
+    private async void OnExportClicked(object? sender, EventArgs args)
+    {
+        try
+        {
+            await Clipboard.Default.SetTextAsync(_statistics.Export());
+            ShowMessage("Copied aggregate counters. No keystrokes or device IDs included.");
+        }
+        catch (Exception error) { ShowMessage($"Clipboard unavailable ({error.GetType().Name})."); }
     }
 
     private void OnScanRejected(object? sender, ScanRejection rejection)
     {
-#if ANDROID
+#if ANDROID && KEYBOARD_INTEGRATION
         Android.Util.Log.Info("GKC.Integration", $"Scan rejected: {rejection.Reason}");
 #endif
         MainThread.BeginInvokeOnMainThread(() =>
-            ScanMetadataLabel.Text = $"Rejected · {rejection.ProfileName} · {rejection.Reason}");
+        {
+            _statistics.Reject();
+            ScanMetadataLabel.Text = $"Rejected · {rejection.ProfileName} · {rejection.Reason}";
+        });
     }
 
     private void OnDeviceChanged(object? sender, KeyboardDeviceInfo device) =>
@@ -195,12 +275,13 @@ public partial class MainPage : ContentPage
 
     private void OnScanCompleted(object? sender, BarcodeScanResult result)
     {
+        var generation = Volatile.Read(ref _visibilityGeneration);
+        var visible = _reveal;
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            ScannedCodeLabel.Text = result.Value;
-            ScanMetadataLabel.Text =
-                $"Profile={result.ProfileName} · raw={result.RawValue} · chars={result.CharacterCount} · " +
-                $"duration={result.Duration.TotalMilliseconds:F0} ms · device={result.Device?.Id.ToString() ?? "unknown"}";
+            if (_pageScope is null || generation != _visibilityGeneration) return;
+            ScannedCodeLabel.Text = visible ? DisplayControls(result.Value) : "Scan accepted";
+            ScanMetadataLabel.Text = _statistics.ObserveScan(result);
         });
     }
 
@@ -292,6 +373,7 @@ public partial class MainPage : ContentPage
 
     private void UpdatePipelineStatus()
     {
+        Inspect();
         CaptureStateLabel.Text = _captureSuspension is null ? "Active" : "Suspended for text input";
         PipelineStateLabel.Text =
             (_devices.IsSupported ? $"keyboards={_devices.Devices.Count}, " : string.Empty) +

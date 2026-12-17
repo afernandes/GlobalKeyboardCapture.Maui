@@ -1,19 +1,24 @@
 {
-  "schemaVersion": 2,
-  "baselineVersion": "2.0.0-audit-20260909",
+  "schemaVersion": 3,
+  "baselineVersion": "2.1.0-eaffcaa",
   "regressionThresholdPercent": 20,
   "allocationRegressionBytesPerOperation": 16,
   "requiredBenchmarks": [
-    "CanonicalEventString",
-    "ParseCanonicalGesture",
-    "HotkeyLookup",
-    "ScannerBuffering",
-    "ScannerCompleteRead",
-    "ScannerOverflow",
-    "MetricsDisabled",
-    "MetricsEnabled",
-    "MetricsWithListener",
-    "NestedSequence"
+    "DispatchBenchmarks.MetricsDisabled",
+    "DispatchBenchmarks.MetricsEnabled",
+    "HandlerBenchmarks.HotkeyLookup",
+    "HandlerBenchmarks.HotkeyMiss",
+    "HandlerBenchmarks.ScannerBuffering",
+    "HandlerBenchmarks.ScannerCompleteRead",
+    "HandlerBenchmarks.ScannerOverflow",
+    "NormalizationBenchmarks.CanonicalEventString",
+    "NormalizationBenchmarks.ParseCanonicalGesture",
+    "ObservedMetricsBenchmarks.MetricsWithListener",
+    "SequenceBenchmarks.NestedSequence",
+    "CaptureScalingBenchmarks.DispatchFiltered(Registrations=1)",
+    "CaptureScalingBenchmarks.DispatchFiltered(Registrations=10)",
+    "CaptureScalingBenchmarks.DispatchFiltered(Registrations=100)",
+    "CaptureScalingBenchmarks.DispatchFiltered(Registrations=1000)"
   ],
   "notes": "Refresh measured baselines only after reviewing runtime, SDK, CPU, and operating-system changes. The scheduled workflow records evidence; the ordinary PR CI remains deterministic."
 }

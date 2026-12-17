@@ -36,6 +36,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IKeyHandlerService>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardCaptureStateProvider>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardBindingInspector>(provider => provider.GetRequiredService<KeyHandlerService>());
+        services.AddTransient(provider => new Handlers.BarcodeReader(
+            provider.GetRequiredService<IKeyHandlerService>(), profiles,
+            provider.GetRequiredService<IKeyboardDeviceService>(), null, null));
         services.AddTransient(provider => provider.GetRequiredService<KeyboardHandlerFactory>().CreateBarcodeHandler());
         services.AddTransient(provider => provider.GetRequiredService<KeyboardHandlerFactory>().CreateHotkeyHandler());
         services.AddTransient(provider => provider.GetRequiredService<KeyboardHandlerFactory>().CreateSequenceHandler());

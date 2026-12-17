@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-17
+
+### Added
+
+- Single and streaming barcode reads, nested capture scopes, active binding inspection and page commands in XAML.
+- Optional shortcut generator and retail GS1 parser previews. The standalone core remains a private experiment.
+- Sample diagnostics with opt-in input display and aggregate JSON export.
+
+### Changed
+
+- Index eligible device registrations while preserving dispatch order and custom filters.
+- Compare benchmarks against a reviewed baseline and public APIs against 2.1.0. Validate physical device configuration and retry delayed NuGet indexing during release.
+
 ## [2.1.0] - 2026-12-13
 
 ### Added
@@ -105,7 +118,9 @@ All notable changes to this project are documented in this file. The format is b
 
 - Initial Windows and Android keyboard capture, hotkey, and barcode-scanner support.
 
-[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.2.0
+[2.1.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.1.0
 [2.0.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.0.0
 [1.0.2]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v1.0.2
 [1.0.1]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v1.0.1

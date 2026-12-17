@@ -33,9 +33,9 @@ namespace GlobalKeyboardCapture.Maui.Sample
                 options.KeyboardLayoutTranslator = layoutTranslationCache;
                 options.SequenceOverlapPolicy =
                     global::GlobalKeyboardCapture.Maui.Core.Models.SequenceOverlapPolicy.PreferLongest;
+                options.FocusPolicy = global::GlobalKeyboardCapture.Maui.Core.Execution.KeyboardFocusPolicy.IgnorePasswordInput;
                 options.EnableDiagnostics = true;
-                // This dedicated diagnostic sample intentionally displays key content; do not use with secrets.
-                options.IncludeSensitiveDiagnosticData = true;
+                options.IncludeSensitiveDiagnosticData = false;
                 options.CaptureKeyUp = true;
                 options.AllowKeyRepeat = false;
                 options.BarcodeProfiles.Add(new BarcodeScannerProfile("Retail")

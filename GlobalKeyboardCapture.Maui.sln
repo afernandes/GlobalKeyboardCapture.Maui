@@ -9,6 +9,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GlobalKeyboardCapture.Maui"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GlobalKeyboardCapture.Maui.Tests", "GlobalKeyboardCapture.Maui.Tests\GlobalKeyboardCapture.Maui.Tests.csproj", "{D4F9A1B2-7C3E-4F11-9A22-1B5E8D6F7A03}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GlobalKeyboardCapture.Generators", "GlobalKeyboardCapture.Generators\GlobalKeyboardCapture.Generators.csproj", "{1D6E8256-A226-41FB-808F-893F7D2F65F5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GlobalKeyboardCapture.GS1", "GlobalKeyboardCapture.GS1\GlobalKeyboardCapture.GS1.csproj", "{7F11D356-7D62-47FE-8930-AA07107037DE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GlobalKeyboardCapture.Core.Probe", "eng\GlobalKeyboardCapture.Core.Probe\GlobalKeyboardCapture.Core.Probe.csproj", "{936BB955-1C8E-4D4B-B86F-2EBD9443E030}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -29,6 +35,18 @@ Global
 		{D4F9A1B2-7C3E-4F11-9A22-1B5E8D6F7A03}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D4F9A1B2-7C3E-4F11-9A22-1B5E8D6F7A03}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D4F9A1B2-7C3E-4F11-9A22-1B5E8D6F7A03}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1D6E8256-A226-41FB-808F-893F7D2F65F5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1D6E8256-A226-41FB-808F-893F7D2F65F5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1D6E8256-A226-41FB-808F-893F7D2F65F5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1D6E8256-A226-41FB-808F-893F7D2F65F5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7F11D356-7D62-47FE-8930-AA07107037DE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7F11D356-7D62-47FE-8930-AA07107037DE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7F11D356-7D62-47FE-8930-AA07107037DE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7F11D356-7D62-47FE-8930-AA07107037DE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{936BB955-1C8E-4D4B-B86F-2EBD9443E030}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{936BB955-1C8E-4D4B-B86F-2EBD9443E030}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{936BB955-1C8E-4D4B-B86F-2EBD9443E030}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{936BB955-1C8E-4D4B-B86F-2EBD9443E030}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

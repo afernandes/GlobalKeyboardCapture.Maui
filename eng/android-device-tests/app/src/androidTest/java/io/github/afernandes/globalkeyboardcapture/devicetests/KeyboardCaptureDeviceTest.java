@@ -36,6 +36,11 @@ public final class KeyboardCaptureDeviceTest {
         UiDevice device = UiDevice.getInstance(instrumentation);
         Context context = instrumentation.getContext();
         launchSample(context, device);
+        // Keep both key labels visible on short displays after the page has loaded.
+        assertTrue("The diagnostics page did not load.",
+            device.wait(Until.hasObject(By.text("Keyboard diagnostics")), 30_000));
+        scrollAndWaitForText(device, "Enable this page's capture scope");
+        device.waitForIdle();
 
         pressAndExpect(device, KeyEvent.KEYCODE_F1, "F1");
         pressAndExpect(device, KeyEvent.KEYCODE_F12, "F12");
@@ -87,8 +92,7 @@ public final class KeyboardCaptureDeviceTest {
         context.startActivity(intent);
 
         assertTrue("The MAUI sample did not reach the foreground.",
-            device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).depth(0)),
-                TIMEOUT_MILLISECONDS));
+            device.wait(Until.hasObject(By.pkg(TARGET_PACKAGE).depth(0)), 45_000));
         Log.i(TAG, "PASS SampleLaunched");
     }
 

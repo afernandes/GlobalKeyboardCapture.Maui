@@ -16,11 +16,22 @@ concurrency:
 jobs:
   firebase-test-lab:
     name: Firebase physical-device matrix
-    if: vars.FIREBASE_TEST_LAB_ENABLED == 'true'
+    if: vars.FIREBASE_TEST_LAB_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
+    env:
+      FIRST: ${{ vars.FIREBASE_ANDROID_DEVICE_1 }}
+      SECOND: ${{ vars.FIREBASE_ANDROID_DEVICE_2 }}
+      BUCKET: ${{ vars.FIREBASE_RESULTS_BUCKET }}
+      PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+      ENABLED: ${{ vars.FIREBASE_TEST_LAB_ENABLED }}
+      PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify opt-in and required variables before authentication
+        run: python3 eng/validate-device-farm.py
 
       - name: Setup Java
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
@@ -52,19 +63,17 @@ jobs:
         with:
           project_id: ${{ vars.FIREBASE_PROJECT_ID }}
 
-      - name: Validate device-farm configuration
+      - name: Verify physical model availability
         shell: bash
         run: |
-          test -n '${{ vars.FIREBASE_PROJECT_ID }}'
-          test -n '${{ vars.FIREBASE_RESULTS_BUCKET }}'
-          test -n '${{ vars.FIREBASE_ANDROID_DEVICE_1 }}'
-          test -n '${{ vars.FIREBASE_ANDROID_DEVICE_2 }}'
+          gcloud firebase test android models list --format=json > "$RUNNER_TEMP/models.json"
+          python3 eng/validate-device-farm.py "$RUNNER_TEMP/models.json"
 
       - name: Install Android workload
         run: dotnet workload install maui-android --ignore-failed-sources
 
       - name: Build debuggable MAUI sample APK
-        run: dotnet build GlobalKeyboardCapture.Maui.Sample/GlobalKeyboardCapture.Maui.Sample.csproj -c Debug -f net10.0-android -p:TargetFrameworks=net10.0-android -p:AndroidPackageFormat=apk -p:RunAOTCompilation=false -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$RUNNER_TEMP/gkc-integration.keystore" -p:AndroidSigningStorePass=android -p:AndroidSigningKeyAlias=androiddebugkey -p:AndroidSigningKeyPass=android
+        run: dotnet build GlobalKeyboardCapture.Maui.Sample/GlobalKeyboardCapture.Maui.Sample.csproj -c Debug -f net10.0-android -p:TargetFrameworks=net10.0-android -p:KeyboardIntegration=true -p:AndroidPackageFormat=apk -p:RunAOTCompilation=false -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$RUNNER_TEMP/gkc-integration.keystore" -p:AndroidSigningStorePass=android -p:AndroidSigningKeyAlias=androiddebugkey -p:AndroidSigningKeyPass=android
 
       - name: Build UI Automator test APK
         run: gradle -p eng/android-device-tests :app:assembleDebugAndroidTest --no-daemon
@@ -72,35 +81,37 @@ jobs:
           GKC_ANDROID_KEYSTORE: ${{ runner.temp }}/gkc-integration.keystore
 
       - name: Run physical-device matrix
+        id: matrix
         shell: bash
         run: |
+          echo "started=true" >> "$GITHUB_OUTPUT"
           app_apk="$(find GlobalKeyboardCapture.Maui.Sample/bin/Debug/net10.0-android -name '*-Signed.apk' -print -quit)"
           test_apk="eng/android-device-tests/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
           results_dir="gkc/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           gcloud firebase test android run \
-            --project='${{ vars.FIREBASE_PROJECT_ID }}' \
+            --project="$PROJECT" \
             --type=instrumentation \
             --app="$app_apk" \
             --test="$test_apk" \
-            --device='${{ vars.FIREBASE_ANDROID_DEVICE_1 }}' \
-            --device='${{ vars.FIREBASE_ANDROID_DEVICE_2 }}' \
+            --device="$FIRST" \
+            --device="$SECOND" \
             --timeout=15m \
             --num-flaky-test-attempts=1 \
-            --results-bucket='${{ vars.FIREBASE_RESULTS_BUCKET }}' \
+            --results-bucket="$BUCKET" \
             --results-dir="$results_dir"
 
       - name: Collect physical-device diagnostics
-        if: always()
+        if: always() && steps.matrix.outputs.started == 'true'
         shell: bash
         run: |
           results_dir="gkc/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           mkdir -p firebase-results
           gcloud storage cp --recursive \
-            "${{ vars.FIREBASE_RESULTS_BUCKET }}/$results_dir/**" \
+            "$BUCKET/$results_dir/**" \
             firebase-results/
 
       - name: Upload Firebase diagnostics
-        if: always()
+        if: always() && steps.matrix.outputs.started == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: firebase-android-device-results

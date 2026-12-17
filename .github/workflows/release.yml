@@ -220,7 +220,9 @@ jobs:
         shell: pwsh
         run: |
           $version = '${{ steps.version.outputs.value }}'
-          dotnet publish GlobalKeyboardCapture.Maui.Sample/GlobalKeyboardCapture.Maui.Sample.csproj `
+          $env:DOTNET_CLI_UI_LANGUAGE = 'en-US'
+          ./eng/Restore-PublishedConsumer.ps1 -Version $version
+          dotnet publish GlobalKeyboardCapture.Maui.Sample/GlobalKeyboardCapture.Maui.Sample.csproj --no-restore `
             -c Release -f net10.0-android -p:TargetFrameworks=net10.0-android -p:PackageSmokeVersion=$version `
             -p:PublishTrimmed=true --disable-build-servers
           if ($LASTEXITCODE -ne 0) { throw 'Published-package consumer failed.' }

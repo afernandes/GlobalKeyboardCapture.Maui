@@ -17,13 +17,28 @@ $results = @{}
 $hostSignature = $null
 foreach ($report in $reports) {
     $document = Get-Content -LiteralPath $report.FullName -Raw | ConvertFrom-Json
-    $hostSignature = $document.HostEnvironmentInfo | Select-Object OsVersion, ProcessorName, RuntimeVersion, Architecture | ConvertTo-Json -Compress
+    $signature = $document.HostEnvironmentInfo | Select-Object OsVersion, ProcessorName, RuntimeVersion, Architecture, DotNetCliVersion, BenchmarkDotNetVersion | ConvertTo-Json -Compress
+    if ($hostSignature -and $signature -cne $hostSignature) { throw 'Mixed benchmark environments.' }
+    $hostSignature = $signature
     foreach ($benchmark in $document.Benchmarks) {
-        $results[$benchmark.Method] = [pscustomobject]@{
+        $key = "$($benchmark.Type).$($benchmark.Method)"
+        if ($benchmark.Parameters) { $key += "($($benchmark.Parameters))" }
+        if ($results.ContainsKey($key)) { throw "Duplicate benchmark case '$key'." }
+        if ($null -eq $benchmark.Memory.BytesAllocatedPerOperation -or
+            ![double]::IsFinite([double]$benchmark.Memory.BytesAllocatedPerOperation) -or
+            $benchmark.Memory.BytesAllocatedPerOperation -lt 0 -or
+            ![double]::IsFinite([double]$benchmark.Statistics.Mean) -or $benchmark.Statistics.Mean -le 0) {
+            throw "Invalid benchmark measurements for '$key'."
+        }
+        $results[$key] = [pscustomobject]@{
             MeanNanoseconds = [double]$benchmark.Statistics.Mean
             AllocatedBytes = [double]$benchmark.Memory.BytesAllocatedPerOperation
         }
     }
+}
+
+foreach ($required in $policy.requiredBenchmarks) {
+    if (!$results.ContainsKey($required)) { throw "Required benchmark '$required' is missing." }
 }
 
 if ($RequireBaseline -and [string]::IsNullOrWhiteSpace($BaselinePath)) {
@@ -31,6 +46,7 @@ if ($RequireBaseline -and [string]::IsNullOrWhiteSpace($BaselinePath)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($BaselinePath)) {
     $baseline = Get-Content -LiteralPath $BaselinePath -Raw | ConvertFrom-Json
+    if ($baseline.SchemaVersion -ne $policy.schemaVersion) { throw 'Benchmark contract changed.' }
     if ($baseline.HostSignature -ne $hostSignature) {
         throw 'Benchmark environment changed. Review CPU, OS and runtime before accepting a new baseline.'
     }
@@ -51,24 +67,20 @@ if (-not [string]::IsNullOrWhiteSpace($BaselinePath)) {
 } else {
     Write-Warning 'Bootstrap run: no historical performance comparison was performed.'
 }
-@{ HostSignature = $hostSignature; Results = $results } | ConvertTo-Json -Depth 6 |
-    Set-Content -LiteralPath (Join-Path $ArtifactsPath 'validated-baseline.json') -Encoding utf8
-
-foreach ($required in $policy.requiredBenchmarks) {
-    if (-not $results.ContainsKey($required)) {
-        throw "Required benchmark '$required' is missing."
-    }
-    if ($results[$required].MeanNanoseconds -le 0) {
-        throw "Required benchmark '$required' did not produce a positive mean."
-    }
-}
-
-$disabledAllocation = $results["MetricsDisabled"].AllocatedBytes
-$enabledAllocation = $results["MetricsEnabled"].AllocatedBytes
+$disabledAllocation = $results["DispatchBenchmarks.MetricsDisabled"].AllocatedBytes
+$enabledAllocation = $results["DispatchBenchmarks.MetricsEnabled"].AllocatedBytes
 $additionalAllocation = $enabledAllocation - $disabledAllocation
 if ($additionalAllocation -gt $policy.allocationRegressionBytesPerOperation) {
     throw "Metrics add $additionalAllocation B/op; the policy allows at most $($policy.allocationRegressionBytesPerOperation) B/op."
 }
+
+[ordered]@{
+    SchemaVersion = $policy.schemaVersion
+    Commit = $env:GITHUB_SHA
+    Run = $env:GITHUB_RUN_ID
+    HostSignature = $hostSignature
+    Results = [ordered]@{} + $results
+} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $ArtifactsPath 'validated-baseline.json') -Encoding utf8
 
 $summary = @(
     "Benchmark baseline: $($policy.baselineVersion)",

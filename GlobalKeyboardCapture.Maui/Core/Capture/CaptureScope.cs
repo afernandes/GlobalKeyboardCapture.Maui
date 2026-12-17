@@ -1,4 +1,5 @@
-﻿using GlobalKeyboardCapture.Maui.Core.Interfaces;
+﻿using GlobalKeyboardCapture.Maui.Core.Execution;
+using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
 
 namespace GlobalKeyboardCapture.Maui.Core.Services;
@@ -9,13 +10,46 @@ internal sealed class CaptureScope : IKeyboardCaptureScope
     private readonly KeyHandlerService _owner;
     private int _isEnabled;
     private bool _isDisposed;
+    private readonly List<CaptureScope> _children = [];
+    internal CaptureScope? Parent { get; }
+    internal CaptureScopeMode Mode { get; }
+
+    internal bool IsWithin(CaptureScope ancestor)
+    {
+        for (var current = this; current is not null; current = current.Parent)
+            if (current == ancestor) return true;
+        return false;
+    }
+
+    internal bool Matches(KeyEventArgs key)
+    {
+        for (var current = this; current is not null; current = current.Parent)
+            if (current.DeviceFilter?.Matches(key) == false) return false;
+        return true;
+    }
+
+    internal CaptureScope CreateChild(string name, CaptureScopeMode mode, KeyboardDeviceFilter? filter)
+    {
+        lock (_scopeLock)
+        {
+            ThrowIfDisposed();
+            var child = new CaptureScope(_owner, name, mode != CaptureScopeMode.Disabled, filter, this, mode);
+            _owner.TrackChild(child);
+            _children.Add(child);
+            return child;
+        }
+    }
 
     public CaptureScope(
         KeyHandlerService owner,
         string? name,
         bool isEnabled,
-        KeyboardDeviceFilter? deviceFilter)
+        KeyboardDeviceFilter? deviceFilter,
+        CaptureScope? parent = null,
+        CaptureScopeMode mode = CaptureScopeMode.Shared)
     {
+        Parent = parent;
+        Mode = mode;
         _owner = owner;
         Name = name;
         DeviceFilter = deviceFilter;
@@ -28,7 +62,12 @@ internal sealed class CaptureScope : IKeyboardCaptureScope
 
     public bool IsEnabled
     {
-        get => Volatile.Read(ref _isEnabled) != 0;
+        get
+        {
+            for (var current = this; current is not null; current = current.Parent)
+                if (Volatile.Read(ref current._isEnabled) == 0) return false;
+            return true;
+        }
         set
         {
             lock (_scopeLock)
@@ -67,13 +106,21 @@ internal sealed class CaptureScope : IKeyboardCaptureScope
 
     public void Dispose()
     {
+        CaptureScope[] children;
         lock (_scopeLock)
         {
             if (_isDisposed) return;
             _isDisposed = true;
+            children = _children.ToArray();
+            _children.Clear();
             Volatile.Write(ref _isEnabled, 0);
         }
 
+        if (Parent is not null)
+        {
+            lock (Parent._scopeLock) Parent._children.Remove(this);
+        }
+        foreach (var child in children) child.Dispose();
         _owner.RemoveScope(this);
     }
 
