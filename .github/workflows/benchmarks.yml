@@ -51,20 +51,7 @@ jobs:
             ./eng/benchmarks/Validate-BenchmarkResults.ps1
             exit 0
           }
-          $previous = gh run list --workflow benchmarks.yml --branch $env:GITHUB_REF_NAME --status success --limit 1 --json databaseId | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect historical benchmark evidence.' }
-          if ($previous.Count -gt 0) {
-            gh run download $previous[0].databaseId --name benchmark-results --dir historical-benchmarks
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot download the historical baseline.' }
-            $baseline = Get-ChildItem historical-benchmarks -Recurse -Filter validated-baseline.json | Select-Object -First 1
-            if ($baseline) {
-              ./eng/benchmarks/Validate-BenchmarkResults.ps1 -BaselinePath $baseline.FullName -RequireBaseline
-            } else {
-              throw 'Previous evidence has no validated baseline. A reviewed bootstrap is required.'
-            }
-          } else {
-            ./eng/benchmarks/Validate-BenchmarkResults.ps1
-          }
+          ./eng/benchmarks/Validate-BenchmarkResults.ps1 -BaselinePath eng/benchmarks/reviewed-baseline.json -RequireBaseline
 
       - name: Upload benchmark evidence
         if: always()
@@ -72,3 +59,4 @@ jobs:
         with:
           name: benchmark-results
           path: BenchmarkDotNet.Artifacts
+          retention-days: 90

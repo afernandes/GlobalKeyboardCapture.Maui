@@ -11,6 +11,40 @@ internal sealed class HandlerRegistry
 
     internal HandlerRegistration[] Snapshot { get; private set; } = [];
 
+    private Dictionary<int, HandlerRegistration[]>? _byDevice;
+    private HandlerRegistration[] _unfiltered = [];
+
+    internal HandlerRegistration[] Select(int? id)
+    {
+        if (_byDevice is null) return Snapshot;
+        return id.HasValue && _byDevice.TryGetValue(id.Value, out var registrations)
+            ? registrations : _unfiltered;
+    }
+
+    private void Publish()
+    {
+        Snapshot = _handlers.ToArray();
+        _byDevice = null;
+        _unfiltered = [];
+        // Avoid rebuilding an index for small or predominantly generic lists.
+        if (Snapshot.Length < 32) return;
+        var ids = new HashSet<int>();
+        var filtered = 0;
+        foreach (var entry in Snapshot)
+        {
+            if (entry.DeviceFilter?.DeviceId is not int id) continue;
+            filtered++;
+            ids.Add(id);
+            if (ids.Count > 16) return;
+        }
+        if (filtered * 2 < Snapshot.Length || ids.Count < 2) return;
+        _unfiltered = Array.FindAll(Snapshot, static entry => entry.DeviceFilter?.DeviceId is null);
+        _byDevice = new Dictionary<int, HandlerRegistration[]>(ids.Count);
+        foreach (var id in ids)
+            _byDevice[id] = Array.FindAll(Snapshot,
+                entry => entry.DeviceFilter?.DeviceId is not int target || target == id);
+    }
+
     internal HandlerRegistration? Find(long id) => _handlers.Find(item => item.Id == id);
 
     internal HandlerRegistration GetOrAdd(IKeyHandler handler, int priority, CaptureScope? scope,
@@ -36,7 +70,7 @@ internal sealed class HandlerRegistry
         else
             _handlers.Insert(insertionIndex, registration);
 
-        Snapshot = _handlers.ToArray();
+        Publish();
         return registration;
     }
 
@@ -50,6 +84,6 @@ internal sealed class HandlerRegistry
     internal void RemoveInactive()
     {
         _handlers.RemoveAll(static registration => !registration.Active);
-        Snapshot = _handlers.ToArray();
+        Publish();
     }
 }

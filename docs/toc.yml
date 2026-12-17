@@ -4,6 +4,10 @@
   href: getting-started.md
 - name: Captura por tela, comandos e protocolos
   href: capture-workflows.md
+- name: Novidades da versão 2.2.0
+  href: capture-preview.md
+- name: Avaliação do núcleo
+  href: core-evaluation.md
 - name: Hotkeys
   href: hotkeys.md
 - name: Scanner keyboard-wedge
@@ -34,3 +38,5 @@
   href: public-contracts.md
 - name: Estabilização e migração
   href: audit-stabilization.md
+- name: Homologação física
+  href: hardware-matrix.md

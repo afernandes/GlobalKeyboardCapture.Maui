@@ -29,9 +29,16 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Test release recovery offline
+      - name: Check device farm configuration rules
+        run: python eng/test-device-farm.py
+
+      - name: Check release, generator and benchmark rules
         shell: pwsh
-        run: ./eng/Test-ReleaseRecovery.ps1
+        run: |
+          ./eng/Test-ReleaseRecovery.ps1
+          ./eng/Test-IndexRecovery.ps1
+          ./eng/Test-ShortcutGenerator.ps1
+          ./eng/benchmarks/Test-BenchmarkPolicy.ps1
 
       - name: Restore tests
         run: dotnet restore GlobalKeyboardCapture.Maui.Tests/GlobalKeyboardCapture.Maui.Tests.csproj
@@ -135,7 +142,7 @@ jobs:
         run: dotnet workload install maui-android --ignore-failed-sources
 
       - name: Build Android sample APK
-        run: dotnet build GlobalKeyboardCapture.Maui.Sample/GlobalKeyboardCapture.Maui.Sample.csproj -c Release -f net10.0-android -r android-x64 -p:TargetFrameworks=net10.0-android -p:AndroidPackageFormat=apk -p:RunAOTCompilation=false -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$RUNNER_TEMP/gkc-integration.keystore" -p:AndroidSigningStorePass=android -p:AndroidSigningKeyAlias=androiddebugkey -p:AndroidSigningKeyPass=android
+        run: dotnet build GlobalKeyboardCapture.Maui.Sample/GlobalKeyboardCapture.Maui.Sample.csproj -c Release -f net10.0-android -r android-x64 -p:TargetFrameworks=net10.0-android -p:KeyboardIntegration=true -p:AndroidPackageFormat=apk -p:RunAOTCompilation=false -p:AndroidKeyStore=true -p:AndroidSigningKeyStore="$RUNNER_TEMP/gkc-integration.keystore" -p:AndroidSigningStorePass=android -p:AndroidSigningKeyAlias=androiddebugkey -p:AndroidSigningKeyPass=android
 
       - name: Build Android UI Automator test APK
         run: gradle -p eng/android-device-tests :app:assembleDebugAndroidTest --no-daemon

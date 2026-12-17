@@ -17,7 +17,7 @@ public sealed class KeyDisplayHandler : IKeyHandler
 
     public void HandleKey(KeyEventArgs key)
     {
-#if ANDROID
+#if ANDROID && KEYBOARD_INTEGRATION
         Android.Util.Log.Info(
             "GKC.Integration",
             $"Key={key};NativeKeyCode={key.NativeKeyCode};Location={key.Location};EventType={key.EventType}");
@@ -25,4 +25,3 @@ public sealed class KeyDisplayHandler : IKeyHandler
         KeyPressed?.Invoke(this, key.CreateSnapshot());
     }
 }
-

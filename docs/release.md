@@ -35,7 +35,7 @@ O NuGet assina o pacote publicado. Por isso, o workflow valida a assinatura com 
 
 Apenas HTTP 404 permite tentar o envio do arquivo ausente. A release fica em rascunho até a confirmação de ambos os arquivos e a publicação do consumidor Android com trimming. Execute `pwsh -File eng/Test-ReleaseRecovery.ps1` para testar a recuperação offline com o GitHub simulado.
 
-A identidade do assembly permanece em `2.0.0.0` na linha compatível 2.x. A versão de arquivo acompanha o pacote. A validação estrita contra a versão 2.0.0 reconhece em `eng/FocusApiAdditions.xml` apenas as adições da política de interrupção de foco. Reavalie as exceções ao atualizar a referência.
+A identidade do assembly permanece em `2.0.0.0` na linha compatível 2.x. A versão de arquivo acompanha o pacote. A referência de compatibilidade é a versão 2.1.0. O teste de consumo espera pelo índice de versões e restaura o sample em cache isolado. Somente a ausência da versão no índice ou NU1102 do próprio pacote admite novas tentativas com espera progressiva. O publish usa o resultado desse restore.
 
 ## Decisão sobre assinatura
 

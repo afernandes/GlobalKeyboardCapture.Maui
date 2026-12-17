@@ -16,14 +16,27 @@ internal sealed class KeyboardEventPipeline(
         foreach (var registration in registrations)
         {
             if (!registration.Active || registration.Scope is { IsEnabled: false }
-                || registration.Scope?.DeviceFilter?.Matches(key) == false
+                || registration.Scope?.Matches(key) == false
                 || registration.DeviceFilter?.Matches(key) == false) continue;
             if (registration.Handler is Handlers.BarcodeHandler scanner) scanner.Interrupt(key);
             if (registration.Handler is Handlers.KeySequenceHandler sequences) sequences.Interrupt(key);
         }
     }
 
-    internal void Dispatch(HandlerRegistration[] currentHandlers, KeyEventArgs key, long generation, ref long currentGeneration)
+    internal void Dispatch(HandlerRegistration[] currentHandlers, KeyEventArgs key, long generation,
+        ref long currentGeneration, ScopeRoute route)
+    {
+        var level = route.Bubble;
+        while (true)
+        {
+            DispatchLevel(currentHandlers, key, generation, ref currentGeneration, route, level);
+            if (level is null || level == route.Exclusive || key.Handled || !level.IsEnabled) return;
+            level = level.Parent;
+        }
+    }
+
+    private void DispatchLevel(HandlerRegistration[] currentHandlers, KeyEventArgs key, long generation,
+        ref long currentGeneration, ScopeRoute route, CaptureScope? level)
     {
         var origin = KeyboardInputOrigin.From(key);
         var metricsEnabled = options.EnableMetrics;
@@ -31,13 +44,13 @@ internal sealed class KeyboardEventPipeline(
         foreach (var registration in currentHandlers)
         {
             if (key.InputLifetime.IsCancellationRequested || generation != Volatile.Read(ref currentGeneration)) break;
-            if (!registration.Active) continue;
+            if (!registration.Active || !route.Allows(registration.Scope, level)) continue;
             if (registration.Scope is { IsEnabled: false })
             {
                 reportIgnored(key, "Handler scope is disabled.");
                 continue;
             }
-            if (registration.Scope?.DeviceFilter is { } scopeFilter && !scopeFilter.Matches(key))
+            if (registration.Scope?.Matches(key) == false)
             {
                 reportIgnored(key, "Origin does not match the scope device filter.");
                 continue;

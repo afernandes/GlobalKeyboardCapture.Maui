@@ -10,19 +10,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Execution\*.cs" Link="Linked\Execution\%(Filename)%(Extension)" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Models\*.cs" Link="Linked\Models\%(Filename)%(Extension)" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Interfaces\*.cs" Link="Linked\Interfaces\%(Filename)%(Extension)" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Configuration\BarcodeScannerProfile.cs" Link="Linked\Configuration\BarcodeScannerProfile.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Configuration\KeyHandlerOptions.cs" Link="Linked\Configuration\KeyHandlerOptions.cs" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Capture\**\*.cs" Link="Linked\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Features\**\*.cs" Link="Linked\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Services\KeyboardMetricsRecorder.cs" Link="Linked\%(RecursiveDir)%(Filename)%(Extension)" />
-    <Compile Include="..\GlobalKeyboardCapture.Maui\Core\Services\KeyboardMetrics.cs" Link="Linked\Services\KeyboardMetrics.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Using Include="Microsoft.Maui.ApplicationModel" />
+    <ProjectReference Include="../eng/GlobalKeyboardCapture.Core.Probe/GlobalKeyboardCapture.Core.Probe.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -69,6 +69,17 @@ internal static class WindowsRuntimeIntegration
             using var recorderRegistration = service.RegisterHandler(recorder, priority: int.MaxValue);
             await WaitUntilAsync(() => service.PlatformViewCount == 1, "initial window attachment");
 
+            await WaitUntilAsync(() => page.IsLoaded, "loaded XAML page");
+            VerifyBindings(page, service);
+            evidence.Add("PASS XamlBindings");
+            if (Environment.GetEnvironmentVariable("GKC_XAML_ONLY") == "1")
+            {
+                evidence.Add("RESULT PASS");
+                await File.WriteAllLinesAsync(outputPath, evidence);
+                Environment.Exit(0);
+                return;
+            }
+
             var firstNativeWindow = await WaitForNativeWindowAsync(firstWindow!);
             await ReplaceContentAndFocusAsync(firstNativeWindow, "First integration window");
             await WaitForCaptureReadyAsync(recorder);
@@ -136,6 +147,24 @@ internal static class WindowsRuntimeIntegration
 
         await File.WriteAllLinesAsync(outputPath, evidence);
         Environment.Exit(exitCode);
+    }
+
+    private static void VerifyBindings(Page page, IKeyHandlerService service)
+    {
+        var bindings = Xaml.Keyboard.GetBindings(page);
+        if (page is not MainPage main || bindings.Count != 1 ||
+            !ReferenceEquals(bindings[0].Command, main.ClearLogCommand))
+            throw new InvalidOperationException("The page did not inherit its command binding.");
+
+        var pipeline = (Core.Services.KeyHandlerService)service;
+        var probe = new Xaml.KeyboardBinding { Gesture = "F12", Command = main.ClearLogCommand };
+        bool HasProbe() => pipeline.GetRegisteredBindings().Any(item => item.Gesture.Key == KeyboardKey.F12);
+        bindings.Add(probe);
+        if (!HasProbe() || !ReferenceEquals(probe.BindingContext, page.BindingContext))
+            throw new InvalidOperationException("The live collection did not register the shortcut.");
+        bindings.Remove(probe);
+        if (HasProbe() || probe.BindingContext is not null)
+            throw new InvalidOperationException("The removed shortcut was retained.");
     }
 
     private static async Task<WinUIButton> ReplaceContentAndFocusAsync(

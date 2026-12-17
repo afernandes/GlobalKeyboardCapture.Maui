@@ -7,7 +7,8 @@ $policy = Get-Content -LiteralPath $policyPath -Raw | ConvertFrom-Json
 $report = @{
     HostEnvironmentInfo = @{ OsVersion = 'test-os'; ProcessorName = 'test-cpu'; RuntimeVersion = 'test-runtime'; Architecture = 'X64' }
     Benchmarks = @($policy.requiredBenchmarks | ForEach-Object {
-        @{ Method = $_; Statistics = @{ Mean = 100 }; Memory = @{ BytesAllocatedPerOperation = 32 } }
+        $type, $method, $parameters = $_ -split '[.()]'
+        @{ Type = $type; Method = $method; Parameters = [string]($parameters -join '').Trim(); Statistics = @{ Mean = 100 }; Memory = @{ BytesAllocatedPerOperation = 32 } }
     })
 }
 $reportPath = Join-Path $taskDirectory 'policy-report-full-compressed.json'
@@ -30,6 +31,15 @@ $report.Benchmarks[0].Statistics.Mean = 100
 $report.Benchmarks[0].Memory.BytesAllocatedPerOperation = 128
 $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath
 Assert-PolicyRejects { & $validator -ArtifactsPath $taskDirectory -PolicyPath $policyPath -BaselinePath $baselinePath } 'Allocation regression was accepted.'
+$report.Benchmarks[0].Memory.BytesAllocatedPerOperation = 32
+$report.Benchmarks[-4].Statistics.Mean = 150
+$report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath
+Assert-PolicyRejects { & $validator -ArtifactsPath $taskDirectory -PolicyPath $policyPath -BaselinePath $baselinePath } 'First scale was overwritten.'
+$report.Benchmarks[-4].Statistics.Mean = 100
+$report.Benchmarks += $report.Benchmarks[-1]
+$report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath
+Assert-PolicyRejects { & $validator -ArtifactsPath $taskDirectory -PolicyPath $policyPath } 'Duplicate was accepted.'
+$report.Benchmarks = $report.Benchmarks[0..($report.Benchmarks.Count - 2)]
 $savedBaseline | Set-Content -LiteralPath $baselinePath
 $report.HostEnvironmentInfo.ProcessorName = 'different-cpu'
 $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath

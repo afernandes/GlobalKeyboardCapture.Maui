@@ -20,6 +20,10 @@ public sealed class DependencyInjectionTests
         Assert.False(devices.IsSupported);
         Assert.Empty(devices.Devices);
         var pipeline = provider.GetRequiredService<IKeyHandlerService>();
+        var reader = provider.GetRequiredService<Handlers.BarcodeReader>();
+        Assert.NotSame(reader, provider.GetRequiredService<Handlers.BarcodeReader>());
+        var read = await reader.ReadAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        Assert.Equal(Handlers.BarcodeReadStatus.Unavailable, read.Status);
         var state = provider.GetRequiredService<IKeyboardCaptureStateProvider>();
         var inspector = provider.GetRequiredService<IKeyboardBindingInspector>();
         Assert.Same(pipeline, state);

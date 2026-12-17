@@ -1,0 +1,68 @@
+{
+  "SchemaVersion": 3,
+  "Commit": "eaffcaaac0c77dd12879c24bfa4f7ad42f1f164b",
+  "Run": "49205833883",
+  "HostSignature": "{\"OsVersion\":\"Windows 11 (10.0.26100.33828/24H2/2024Update/HudsonValley)\",\"ProcessorName\":\"AMD EPYC 9V45\",\"RuntimeVersion\":\".NET 10.0.16 (10.0.16, 10.0.1626.57010)\",\"Architecture\":\"X64\",\"DotNetCliVersion\":\"10.0.405\",\"BenchmarkDotNetVersion\":\"0.15.8\"}",
+  "Results": {
+    "HandlerBenchmarks.HotkeyLookup": {
+      "MeanNanoseconds": 58.33771824836731,
+      "AllocatedBytes": 360.0
+    },
+    "NormalizationBenchmarks.CanonicalEventString": {
+      "MeanNanoseconds": 17.325684428215027,
+      "AllocatedBytes": 192.0
+    },
+    "HandlerBenchmarks.ScannerOverflow": {
+      "MeanNanoseconds": 276559.6516927083,
+      "AllocatedBytes": 23392.0
+    },
+    "CaptureScalingBenchmarks.DispatchFiltered(Registrations=1)": {
+      "MeanNanoseconds": 28.905263543128967,
+      "AllocatedBytes": 0.0
+    },
+    "HandlerBenchmarks.ScannerBuffering": {
+      "MeanNanoseconds": 834.485912322998,
+      "AllocatedBytes": 328.0
+    },
+    "CaptureScalingBenchmarks.DispatchFiltered(Registrations=10)": {
+      "MeanNanoseconds": 132.9689105351766,
+      "AllocatedBytes": 0.0
+    },
+    "CaptureScalingBenchmarks.DispatchFiltered(Registrations=100)": {
+      "MeanNanoseconds": 1182.193946838379,
+      "AllocatedBytes": 0.0
+    },
+    "SequenceBenchmarks.NestedSequence": {
+      "MeanNanoseconds": 832.9113642374674,
+      "AllocatedBytes": 2520.0
+    },
+    "HandlerBenchmarks.HotkeyMiss": {
+      "MeanNanoseconds": 21.89944088459015,
+      "AllocatedBytes": 0.0
+    },
+    "ObservedMetricsBenchmarks.MetricsWithListener": {
+      "MeanNanoseconds": 85.69854100545247,
+      "AllocatedBytes": 0.0
+    },
+    "DispatchBenchmarks.MetricsEnabled": {
+      "MeanNanoseconds": 68.39632590611775,
+      "AllocatedBytes": 0.0
+    },
+    "NormalizationBenchmarks.ParseCanonicalGesture": {
+      "MeanNanoseconds": 70.3437050183614,
+      "AllocatedBytes": 144.0
+    },
+    "CaptureScalingBenchmarks.DispatchFiltered(Registrations=1000)": {
+      "MeanNanoseconds": 13765.811920166016,
+      "AllocatedBytes": 0.0
+    },
+    "DispatchBenchmarks.MetricsDisabled": {
+      "MeanNanoseconds": 17.54684845606486,
+      "AllocatedBytes": 0.0
+    },
+    "HandlerBenchmarks.ScannerCompleteRead": {
+      "MeanNanoseconds": 926.6685485839844,
+      "AllocatedBytes": 496.0
+    }
+  }
+}

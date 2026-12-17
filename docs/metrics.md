@@ -24,8 +24,14 @@ Quando `EnableMetrics` é `false`, o dispatch não inicializa instrumentos nem l
 
 ## Gate de regressão
 
-O workflow compara tempo e alocações com o último artifact de baseline validado na mesma branch. A política em `GlobalKeyboardCapture.Maui.Benchmarks/benchmark-policy.json` limita aumento de tempo a 20% e de alocação a 16 bytes por operação; também compara alocações com métricas ligadas/desligadas. Resultados obrigatórios ausentes e mudanças de OS, CPU, runtime ou arquitetura falham na validação.
+O workflow compara tempo e alocações com a referência revisada em `eng/benchmarks/reviewed-baseline.json` para os 15 casos identificados por classe, método e parâmetros. A política em `GlobalKeyboardCapture.Maui.Benchmarks/benchmark-policy.json` limita aumento de tempo a 20% e de alocação a 16 bytes por operação; também compara alocações com métricas ligadas/desligadas. Resultados obrigatórios ausentes e mudanças de sistema, CPU, runtime, SDK ou arquitetura falham na validação.
 
-A primeira execução ou troca de ambiente exige revisão e execução manual com `bootstrap_baseline = true`. Bootstrap não comprova ausência de regressão histórica. Não aumente limites nem reinicie a referência apenas para deixar o check verde. O artifact `validated-baseline.json` é a referência consumida na próxima execução.
+A primeira execução ou troca de ambiente exige revisão e execução manual com `bootstrap_baseline = true`. Bootstrap não comprova ausência de regressão histórica. Não aumente limites nem reinicie a referência apenas para deixar o check verde. O arquivo `validated-baseline.json` é um candidato. Confira os relatórios brutos e registre a origem no PR antes de substituir a referência. Os relatórios permanecem disponíveis por 90 dias.
 
 Execute `pwsh -File eng/benchmarks/Test-BenchmarkPolicy.ps1` na raiz para testar a política com fixtures. Números de ShortRun são evidência local comparativa, não promessa de latência em teclado físico.
+
+## Índice por dispositivo
+
+A partir de 32 registros, quando pelo menos metade da lista tem identificador de dispositivo e há entre dois e 16 identificadores, o registro prepara listas ordenadas para cada dispositivo e uma lista genérica. Métricas e diagnóstico mantêm o percurso completo. Os filtros continuam sendo avaliados na entrega.
+
+Use `dotnet run --project GlobalKeyboardCapture.Maui.Benchmarks -c Release -- --filter '*DeviceRoutingBenchmarks*' --job short` para comparar o percurso linear com o índice. A carga usa oito dispositivos, 10% de registros genéricos e três prioridades. Os seis resultados medem despacho com o índice já construído. O custo de alterar registros fica fora da medição. Esses casos são adicionais aos 15 da referência original.

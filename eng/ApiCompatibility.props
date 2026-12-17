@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Update this to the latest stable 2.x package after every compatible release. -->
-    <PublicApiBaselineVersion>2.0.0</PublicApiBaselineVersion>
+    <PublicApiBaselineVersion>2.1.0</PublicApiBaselineVersion>
     <EnablePackageValidation>true</EnablePackageValidation>
     <EnableStrictModeForCompatibleFrameworksInPackage>true</EnableStrictModeForCompatibleFrameworksInPackage>
     <EnableStrictModeForBaselineValidation>true</EnableStrictModeForBaselineValidation>
@@ -10,8 +10,8 @@
 
   <ItemGroup>
     <ApiCompatSuppressionFile Include="$(MSBuildThisFileDirectory)CompatibilitySuppressions.xml" />
-    <!-- Only the additive focus policy differs from 2.0.0. Keep strict checks for all other members. -->
-    <ApiCompatSuppressionFile Include="$(MSBuildThisFileDirectory)FocusApiAdditions.xml"
-                              Condition="'$(UsePublishedApiBaseline)' == 'true' and '$(PublicApiBaselineVersion)' == '2.0.0'" />
+    <!-- Reviewed API additions only. Remove when the baseline includes this surface. -->
+    <ApiCompatSuppressionFile Include="$(MSBuildThisFileDirectory)CaptureApiAdditions.xml"
+                              Condition="'$(UsePublishedApiBaseline)' == 'true' and '$(PublicApiBaselineVersion)' == '2.1.0'" />
   </ItemGroup>
 </Project>

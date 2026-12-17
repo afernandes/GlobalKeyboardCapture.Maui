@@ -1,6 +1,6 @@
 # Validação Android em aparelhos reais
 
-O projeto usa duas camadas complementares. O CI comum executa o teste UI Automator no emulador. O workflow `Android device farm` envia os mesmos APKs a uma matriz de aparelhos físicos no Firebase Test Lab duas vezes por semana. Teclados USB, Bluetooth e scanners conectados fisicamente continuam sendo validados numa bancada própria, pois o device farm não conecta periféricos externos do projeto aos aparelhos remotos.
+O projeto usa duas camadas complementares. O CI comum executa o teste UI Automator no emulador. Quando habilitado, o workflow `Android device farm` envia os mesmos APKs a uma matriz de aparelhos físicos no Firebase Test Lab duas vezes por semana. Teclados USB, Bluetooth e scanners conectados fisicamente continuam sendo validados numa bancada própria, pois o device farm não conecta periféricos externos do projeto aos aparelhos remotos.
 
 ## Configuração do Firebase Test Lab
 
@@ -17,6 +17,12 @@ Configure Workload Identity Federation entre o GitHub e o Google Cloud; não arm
 | `FIREBASE_ANDROID_DEVICE_2` | segundo modelo e outra versão do Android |
 
 Consulte o catálogo atual com `gcloud firebase test android models list` e selecione entradas com `form=PHYSICAL`. A matriz deve manter fabricantes diferentes e pelo menos duas versões do Android.
+
+Antes de autenticar, o workflow confere o opt-in e as variáveis obrigatórias. Depois da autenticação, valida o catálogo de modelos físicos e as versões disponíveis. Execute `python eng/test-device-farm.py` para conferir as regras localmente. Registre testes com periféricos na [matriz de homologação](hardware-matrix.md).
+
+## Modo de integração
+
+Os APKs de teste usam `-p:KeyboardIntegration=true` em Debug ou Release. Essa opção ativa a exibição de entradas no painel e o log de teclas no Android para as verificações automatizadas. Use somente dados sintéticos, isole o dispositivo e não distribua esses APKs. A compilação comum mantém a exibição desativada e exclui o log de teclas.
 
 ## Cenários automatizados
 
