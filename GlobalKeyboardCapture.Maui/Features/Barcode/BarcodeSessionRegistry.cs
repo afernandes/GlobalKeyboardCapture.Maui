@@ -7,9 +7,9 @@ namespace GlobalKeyboardCapture.Maui.Handlers;
 internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimeProvider clock)
 {
     private const int SessionLimit = 64;
-    private readonly Dictionary<(KeyboardPlatform Platform, long Window, int? Id, long Connection), ScannerState[]> _deviceStates = [];
+    private readonly Dictionary<KeyboardSourceId, ScannerFrame> _deviceStates = [];
 
-    internal void RemoveMatching(Func<KeyEventArgs, bool> matches)
+    internal void RemoveMatching(Func<KeyEventArgs, bool> matches, List<ScannerProgress>? interrupted)
     {
         foreach (var entry in _deviceStates)
         {
@@ -17,45 +17,56 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
             {
                 WindowId = entry.Key.Window,
                 Platform = entry.Key.Platform,
-                Device = entry.Value[0].OriginDevice
+                Device = entry.Value.States[0].OriginDevice
             };
-            if (matches(source)) _deviceStates.Remove(entry.Key);
+            if (matches(source))
+            {
+                if (interrupted is not null && entry.Value.Progress() is { } item)
+                    interrupted.Add(item with { Stage = ScannerStage.Interrupted });
+                entry.Value.Reset();
+                _deviceStates.Remove(entry.Key);
+            }
         }
     }
 
-    internal void Clear() => _deviceStates.Clear();
+    internal void Clear()
+    {
+        foreach (var frame in _deviceStates.Values) frame.Reset();
+        _deviceStates.Clear();
+    }
 
-    internal void Remove(KeyEventArgs key) => _deviceStates.Remove(Identity(key));
-
-    private static (KeyboardPlatform, long, int?, long) Identity(KeyEventArgs key) =>
-        (key.Platform, key.WindowId, key.Device?.Id, key.Device?.ConnectionId ?? 0);
-
-    internal ScannerState[]? GetOrCreate(
+    internal ScannerFrame? GetOrCreate(
         KeyEventArgs key,
         long timestamp,
         bool observed,
         ref List<ScanRejection>? rejected)
     {
-        var identity = Identity(key);
-        if (_deviceStates.TryGetValue(identity, out var states) && states[0].Lifetime.IsCancellationRequested)
+        var identity = KeyboardSourceId.From(key);
+        if (_deviceStates.TryGetValue(identity, out var states) && (states.States[0].Lifetime.IsCancellationRequested || states.States[0].OriginDevice != key.Device))
         {
+            states.Reset();
             _deviceStates.Remove(identity);
             states = null;
         }
         if (states is null)
         {
+            var matches = 0;
+            foreach (var profile in profiles) if (Applies(profile, key.Device)) matches++;
+            if (matches == 0) return null;
             // Expire inactive sessions before accepting a new device; never evict an active scan.
             foreach (var entry in _deviceStates)
             {
-                if (entry.Value[0].Lifetime.IsCancellationRequested)
+                if (entry.Value.States[0].Lifetime.IsCancellationRequested)
                 {
+                    entry.Value.Reset();
                     _deviceStates.Remove(entry.Key);
                     continue;
                 }
-                foreach (var state in entry.Value)
+                if (entry.Value.Pending?.Outcome.HasValue == true) continue;
+                foreach (var state in entry.Value.States)
                     if (state.ResetIfExpired(clock, timestamp))
                         BarcodeValidator.Reject(observed, ref rejected, state.Profile.Name, ScanRejectionReason.Timeout, entry.Key.Window);
-                if (Array.TrueForAll(entry.Value, state => !state.Active))
+                if (Array.TrueForAll(entry.Value.States, state => !state.Active))
                     _deviceStates.Remove(entry.Key);
             }
             if (_deviceStates.Count >= SessionLimit)
@@ -63,11 +74,18 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
                 BarcodeValidator.Reject(observed, ref rejected, null, ScanRejectionReason.SessionLimitReached, key.WindowId);
                 return null;
             }
-            states = new ScannerState[profiles.Length];
-            for (var i = 0; i < states.Length; i++)
-                states[i] = new ScannerState(profiles[i], key.InputLifetime) { OriginDevice = key.Device };
+            var selected = new ScannerState[matches];
+            var index = 0;
+            foreach (var profile in profiles)
+                if (Applies(profile, key.Device))
+                    selected[index++] = new ScannerState(profile, key.InputLifetime) { OriginDevice = key.Device };
+            states = new ScannerFrame(selected, identity);
             _deviceStates.Add(identity, states);
         }
         return states;
     }
+
+    private static bool Applies(ProfileSnapshot profile, KeyboardDeviceInfo? device) =>
+        (!profile.DeviceId.HasValue || profile.DeviceId == device?.Id) &&
+        (profile.DeviceDescriptor is null || StringComparer.OrdinalIgnoreCase.Equals(profile.DeviceDescriptor, device?.Descriptor));
 }

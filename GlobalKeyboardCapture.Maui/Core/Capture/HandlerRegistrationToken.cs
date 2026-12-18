@@ -2,6 +2,9 @@
 
 internal sealed class HandlerRegistrationToken : IDisposable
 {
+    internal static readonly IDisposable Unowned = new HandlerRegistrationToken();
+    private HandlerRegistrationToken() { }
+
     private KeyHandlerService? _owner;
     private readonly long _registrationId;
 

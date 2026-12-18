@@ -13,6 +13,9 @@ public class KeyHandlerOptions
     /// <summary>Controls partial input across exclusive and bubbling route changes.</summary>
     public Core.Execution.ScopeInterruptionPolicy ScopeInterruption { get; set; }
 
+    /// <summary>Determines how scanner profiles compete for an input frame.</summary>
+    public ScannerMatchPolicy ScannerMatchPolicy { get; set; }
+
     /// <summary>Default gesture strings indexed by stable application shortcut identifiers.</summary>
     public IDictionary<string, string> Shortcuts { get; private set; } = new Dictionary<string, string>(StringComparer.Ordinal);
 

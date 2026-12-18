@@ -9,6 +9,35 @@ namespace GlobalKeyboardCapture.Maui.Docs;
 
 internal static class ScenarioExamples
 {
+    #region profiles24
+    public static ShortcutProfileResult ActivateCheckout(IKeyboardShortcutProfiles profiles)
+    {
+        var shortcuts = new Dictionary<string, string> { ["diagnostics.clear"] = "F9" };
+        var profile = new KeyboardShortcutProfile("checkout", "Checkout", shortcuts);
+        return profiles.TryActivate(profile);
+    }
+    #endregion
+
+    #region calibration24
+    public static async Task<BarcodeScannerProfile?> SuggestAsync(
+        ScannerCalibrationService calibration,
+        IProgress<ScannerCalibrationProgress> progress,
+        CancellationToken cancellationToken)
+    {
+        var options = new ScannerCalibrationOptions
+        {
+            SampleCount = 3,
+            MaxDiscardedSamples = 1,
+            Progress = progress,
+            Concurrency = TemporaryCapturePolicy.RejectIfBusy
+        };
+        var initial = await calibration.CalibrateAsync(options, cancellationToken);
+        if (initial.Status != GestureCaptureStatus.Success) return null;
+        var validation = await calibration.CalibrateAsync(options, cancellationToken);
+        return initial.AcceptsValidation(validation) ? initial.CreateSuggestedProfile("Checkout") : null;
+    }
+    #endregion
+
     #region hotkeys
     public static IDisposable RegisterSaveHotkey(HotkeyHandler hotkeys, Action save) =>
         hotkeys.RegisterHotkey(

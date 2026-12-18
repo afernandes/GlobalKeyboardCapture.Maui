@@ -13,6 +13,6 @@ public sealed class KeyGestureReader(IKeyHandlerService service)
     {
         options ??= new GestureCaptureOptions();
         return new GestureCaptureSession(options).RunAsync(service, options.Filter, options.Exclusive,
-            options.Timeout, cancellationToken);
+            options.Timeout, options.Concurrency, cancellationToken);
     }
 }

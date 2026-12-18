@@ -5,10 +5,11 @@
     xmlns:local="clr-namespace:GlobalKeyboardCapture.Maui.Sample"
     xmlns:keys="clr-namespace:GlobalKeyboardCapture.Maui.Xaml;assembly=GlobalKeyboardCapture.Maui"
     x:Class="GlobalKeyboardCapture.Maui.Sample.MainPage"
+    x:DataType="local:DashboardViewModel"
     Title="Keyboard diagnostics">
 
     <keys:Keyboard.Bindings>
-        <keys:KeyboardBinding x:DataType="local:MainPage"
+        <keys:KeyboardBinding x:DataType="local:DashboardViewModel"
                               ShortcutId="diagnostics.clear"
                               Priority="20"
                               Command="{Binding ClearLogCommand}" />
@@ -38,13 +39,13 @@
                     ColumnSpacing="12"
                     RowSpacing="8">
                     <Label Text="Platform" FontAttributes="Bold" />
-                    <Label x:Name="PlatformLabel" Grid.Column="1" />
+                    <Label Text="{Binding PlatformLabel}" Grid.Column="1" />
                     <Label Grid.Row="1" Text="Capture" FontAttributes="Bold" />
-                    <Label x:Name="CaptureStateLabel" Grid.Row="1" Grid.Column="1" />
+                    <Label Text="{Binding CaptureStateLabel}" Grid.Row="1" Grid.Column="1" />
                     <Label Grid.Row="2" Text="Pipeline" FontAttributes="Bold" />
-                    <Label x:Name="PipelineStateLabel" Grid.Row="2" Grid.Column="1" />
+                    <Label Text="{Binding PipelineStateLabel}" Grid.Row="2" Grid.Column="1" />
                     <Label Grid.Row="3" Text="OS-global" FontAttributes="Bold" />
-                    <Label x:Name="GlobalHotkeyStatusLabel" Grid.Row="3" Grid.Column="1" />
+                    <Label Text="{Binding GlobalHotkeyStatusLabel}" Grid.Row="3" Grid.Column="1" />
                 </Grid>
             </Border>
 
@@ -53,22 +54,20 @@
                     <Label Text="Live key event" FontSize="20" FontAttributes="Bold" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <Label Text="Reveal test input on screen" VerticalOptions="Center" />
-                        <Switch x:Name="RevealSwitch" Grid.Column="1" Toggled="OnRevealChanged" />
+                        <Switch Grid.Column="1" IsToggled="{Binding Reveal, Mode=TwoWay}" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <Entry x:Name="ProbeInput" Placeholder="Try a shortcut, e.g. Ctrl+S" />
+                        <Entry x:Name="ProbeInput" Text="{Binding ProbeText}" Placeholder="Try a shortcut, e.g. Ctrl+S" />
                         <Button Grid.Column="1" Text="Test shortcut" Clicked="OnTestShortcut" />
                     </Grid>
-                    <Label x:Name="ProbeResult" Text="Enable input display to test a shortcut." />
+                    <Label Text="{Binding ProbeResult}" />
                     <Label Text="Use synthetic codes only. Keep input hidden when working with personal data." FontSize="13" />
                     <Label
-                        x:Name="KeyPressedLabel"
-                        Text="Press a physical keyboard key…"
+                        Text="{Binding KeyPressedLabel}"
                         FontSize="24"
                         FontAttributes="Bold" />
                     <Label
-                        x:Name="KeyMetadataLabel"
-                        Text="Native metadata will appear here."
+                        Text="{Binding KeyMetadataLabel}"
                         LineBreakMode="WordWrap" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <Label
@@ -77,8 +76,7 @@
                         <Switch
                             x:Name="CaptureScopeSwitch"
                             Grid.Column="1"
-                            IsToggled="True"
-                            Toggled="OnCaptureScopeToggled" />
+                            IsToggled="{Binding ScopeEnabled, Mode=TwoWay}" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>
@@ -97,36 +95,33 @@
 
             <Border Padding="16" StrokeShape="RoundRectangle 12">
                 <VerticalStackLayout Spacing="10">
+                    <Label Text="{Binding ScannerState}" />
                     <Label Text="Keyboard-wedge scanner" FontSize="20" FontAttributes="Bold" />
                     <Label
-                        x:Name="ScannedCodeLabel"
-                        Text="No completed scan yet."
+                        Text="{Binding ScannedCodeLabel}"
                         FontSize="20"
                         FontAttributes="Bold" />
                     <Label
-                        x:Name="ScanMetadataLabel"
-                        Text="Profile: Retail (Enter terminator, 5–128 characters, speed validation)." />
+                        Text="{Binding ScanMetadataLabel}"
+                       />
                 </VerticalStackLayout>
             </Border>
 
             <Border Padding="16" StrokeShape="RoundRectangle 12">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="Capture health" FontSize="20" FontAttributes="Bold" />
+                    <Label Text="{Binding Health}" />
                     <Label Text="Dispatch to UI" FontAttributes="Bold" />
-                    <Label x:Name="LatencyLabel" Text="Waiting for keyboard input" />
-                    <Label x:Name="DevicesLabel" LineBreakMode="WordWrap" />
-                    <Label x:Name="BindingsLabel" LineBreakMode="WordWrap" />
-                    <Label x:Name="ConflictsLabel" LineBreakMode="WordWrap" />
-                    <Button Text="Inspect active shortcuts" Clicked="OnInspectClicked" />
-                    <Button Text="Copy anonymous counters as JSON" Clicked="OnExportClicked" />
-                    <Label x:Name="ShortcutLabel" Text="Ctrl+L clears the diagnostic stream." FontSize="13" />
-                    <Button Text="Change clear shortcut" Clicked="OnChangeShortcut" />
-                    <Button Text="Restore default shortcuts" Clicked="OnResetShortcuts" />
-                    <Button Text="Calibrate scanner" Clicked="OnCalibrate" />
-                    <Label x:Name="CaptureStatus" />
-                    <Button x:Name="CancelCapture" Text="Cancel capture" IsVisible="False" Clicked="OnCancelCapture" />
+                    <Label Text="{Binding LatencyLabel}" />
+                    <Label Text="{Binding DevicesLabel}" LineBreakMode="WordWrap" />
+                    <Label Text="{Binding BindingsLabel}" LineBreakMode="WordWrap" />
+                    <Label Text="{Binding ConflictsLabel}" LineBreakMode="WordWrap" />
+                    <Button Text="Inspect active shortcuts" Command="{Binding InspectCommand}" />
+                    <Button Text="Copy anonymous counters as JSON" Command="{Binding ExportCommand}" />
                 </VerticalStackLayout>
             </Border>
+
+            <local:CaptureSetupView x:Name="SetupView" BindingContext="{Binding Setup}" />
 
             <Border Padding="16" StrokeShape="RoundRectangle 12">
                 <VerticalStackLayout Spacing="10">
@@ -137,18 +132,17 @@
                     <Label Text="Ctrl+K, Ctrl+C — short sequence, deferred for a possible longer match" />
                     <Label Text="Ctrl+K, Ctrl+C, Ctrl+D — longest overlapping sequence" />
                     <Label
-                        x:Name="SequenceStatusLabel"
-                        Text="No pending sequence." />
+                        Text="{Binding SequenceStatusLabel}"
+                       />
                     <Button
                         Text="Cancel pending sequence"
-                        Clicked="OnCancelSequenceClicked" />
+                        Command="{Binding CancelSequenceCommand}" />
                     <Label Text="Alt+Shift+X — app-lifetime hotkey while the app is active" />
                     <Label Text="Ctrl+Alt+G — true OS-global hotkey on Windows" />
                     <Button
-                        x:Name="CounterButton"
-                        Text="Test button"
-                        Clicked="OnCounterClicked" />
-                    <Label x:Name="MessageLabel" Text="Waiting for an action…" />
+                        Text="{Binding CounterButton}"
+                        IsEnabled="{Binding CounterEnabled}" Command="{Binding CounterCommand}" />
+                    <Label Text="{Binding MessageLabel}" />
                 </VerticalStackLayout>
             </Border>
 
@@ -159,11 +153,11 @@
                         <Button
                             Grid.Column="1"
                             Text="Clear"
-                            Clicked="OnClearDiagnosticsClicked" />
+                            Command="{Binding ClearLogCommand}" />
                     </Grid>
                     <Label Text="Newest events first; ignored native events include the rejection reason." />
                     <CollectionView
-                        x:Name="DiagnosticsList"
+                        ItemsSource="{Binding Diagnostics}"
                         HeightRequest="260"
                         EmptyView="No diagnostic event captured yet.">
                         <CollectionView.ItemTemplate>

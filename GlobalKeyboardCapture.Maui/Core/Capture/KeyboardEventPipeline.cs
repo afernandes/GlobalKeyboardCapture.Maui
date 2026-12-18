@@ -11,18 +11,6 @@ internal sealed class KeyboardEventPipeline(
     Func<HandlerRegistration, KeyEventArgs, long, bool> tryEnqueue,
     Action<KeyEventArgs, string> reportIgnored)
 {
-    internal static void Interrupt(HandlerRegistration[] registrations, KeyEventArgs key)
-    {
-        foreach (var registration in registrations)
-        {
-            if (!registration.Active || registration.Scope is { IsEnabled: false }
-                || registration.Scope?.Matches(key) == false
-                || registration.DeviceFilter?.Matches(key) == false) continue;
-            if (registration.Handler is Handlers.BarcodeHandler scanner) scanner.Interrupt(key);
-            if (registration.Handler is Handlers.KeySequenceHandler sequences) sequences.Interrupt(key);
-        }
-    }
-
     internal void Dispatch(HandlerRegistration[] currentHandlers, KeyEventArgs key, long generation,
         ref long currentGeneration, ScopeRoute route)
     {

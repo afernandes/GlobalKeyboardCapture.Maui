@@ -2,6 +2,8 @@
 
 English | [Español](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/main/README.es-ES.md)
 
+> **In development for 2.4.0** — [Scanner arbitration, user profiles, calibration and capture health](docs/capture-24.md). The sample now includes a shortcut editor and a calibration wizard. The installation command below targets the published release.
+
 > **New in 2.3.0** — [Remappable shortcuts, gesture capture, scanner calibration and migration guidance](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/capture-23.md). Page bindings now default to window routing on Windows and Android. Changing exclusive or bubbling routes resets affected partial input by default.
 
 > **Also available** — [Read barcodes asynchronously, nest capture scopes and bind XAML commands](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/capture-preview.md). The sample hides input by default. Only reveal synthetic test data.
@@ -164,7 +166,7 @@ public sealed class CheckoutPage : ContentPage
 
 Calling `RegisterHandler` more than once for the same handler and scope is idempotent. Disposing an old token never removes a newer replacement registration.
 
-The example retains its handlers while the page can reappear. Dispose caller-owned handlers when their owner is permanently retired. Scope disposal removes registrations, not ownership of the handler itself. Do not share a stateful handler across scopes with independent lifetimes: resetting that instance affects every registration using it.
+The example retains its handlers while the page can reappear. Dispose caller-owned handlers when their owner is permanently retired. Scope disposal removes registrations, not ownership of the handler itself. Use separate instances when state must be independent. Context-aware handlers can discard pending work by input source. A full reset still affects the entire instance.
 
 This page example is mirrored in [CheckoutPage.cs](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/snippets/CheckoutPage.cs), compiled by the sample for each target. A test checks that the README and compiled source remain identical.
 

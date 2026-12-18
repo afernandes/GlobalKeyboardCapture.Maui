@@ -17,6 +17,9 @@ public sealed class BarcodeReader
     private readonly KeyboardDeviceFilter _filter;
     private int _busy;
 
+    /// <summary>Optional content-free progress for the current operation.</summary>
+    public event EventHandler<ScannerProgress>? ProgressChanged;
+
     /// <summary>Captures immutable scanner settings and optional scope and device selection.</summary>
     public BarcodeReader(IKeyHandlerService service, KeyHandlerOptions options,
         IKeyboardDeviceService? devices = null, IKeyboardCaptureScope? scope = null,
@@ -61,6 +64,7 @@ public sealed class BarcodeReader
         try
         {
             using var session = new BarcodeReadSession(_profiles, capacity, single, _scope, _filter, _devices);
+            if (ProgressChanged is { } progress) session.Observe(progress);
             using var canceled = cancellationToken.Register(() => session.End(BarcodeReadStatus.Canceled));
             using var expired = deadline.Register(() => session.End(BarcodeReadStatus.Timeout));
             session.Start(_service);

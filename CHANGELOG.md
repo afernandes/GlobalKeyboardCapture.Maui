@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-18
+
+### Added
+
+- Scanner match policies, optional progress, shortcut profiles, origin-aware conflict analysis and capture health snapshots.
+- Concurrent gesture and calibration policies, calibration progress, discarded sample limits and validation against fresh samples.
+- MVVM sample with a session-only profile editor and a calibration wizard. See [the migration guide](docs/capture-24.md).
+
+### Fixed
+
+- Avoid duplicate scans for fixed frames followed by delimiters. Wait for a viable longer delimiter before rejecting a short candidate.
+- Resolve native text consistently and interrupt calibration when the active source loses its route, focus or connection.
+- Preserve the original registration when a duplicate token is disposed. Cancel pending hotkeys selectively and keep rejected dispatches unhandled.
+
+### Changed
+
+- Separate platform leases from dispatch. Reuse device selection, group conflicts by gesture and refresh only affected XAML shortcuts.
+- Compare the package against 2.3.0 and check profile switching and calibration cancellation in Windows XAML integration.
+
 ## [2.3.0] - 2026-12-18
 
 ### Added
@@ -137,7 +156,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - Initial Windows and Android keyboard capture, hotkey, and barcode-scanner support.
 
-[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.4.0
 [2.3.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.3.0
 [2.2.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.2.0
 [2.1.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.1.0

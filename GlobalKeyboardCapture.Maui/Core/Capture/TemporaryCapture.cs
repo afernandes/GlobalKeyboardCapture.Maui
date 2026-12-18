@@ -5,7 +5,7 @@ using GlobalKeyboardCapture.Maui.Core.Models;
 namespace GlobalKeyboardCapture.Maui.Core.Services;
 
 // Owned scopes keep temporary requests independent of permanent page handlers.
-internal abstract class TemporaryCapture<TResult> : IKeyHandler, IResettableKeyHandler
+internal abstract class TemporaryCapture<TResult> : IKeyHandler, IContextualResettableKeyHandler
 {
     private readonly TaskCompletionSource<TResult> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly object _gate = new();
@@ -27,14 +27,31 @@ internal abstract class TemporaryCapture<TResult> : IKeyHandler, IResettableKeyH
         }
     }
 
+    protected virtual bool Affected(KeyboardInputContext context) => false;
+
+    void IContextualResettableKeyHandler.ResetInput(KeyboardInputContext context)
+    {
+        if (context.Reason is InputResetReason.RouteChanged or InputResetReason.FocusChanged or InputResetReason.DeviceDisconnected)
+        {
+            lock (_gate)
+                if (Affected(context)) Complete(End(GestureCaptureStatus.Interrupted));
+            return;
+        }
+        ResetInput();
+    }
+
     public void ResetInput() => Complete(End(GestureCaptureStatus.Unavailable));
 
     internal async Task<TResult> RunAsync(IKeyHandlerService service, KeyboardDeviceFilter? filter,
-        bool exclusive, TimeSpan timeout, CancellationToken token)
+        bool exclusive, TimeSpan timeout, TemporaryCapturePolicy policy, CancellationToken token)
     {
         if (token.IsCancellationRequested) return End(GestureCaptureStatus.Canceled);
         if (!service.IsCapturing) return End(GestureCaptureStatus.Unavailable);
+        if (!Enum.IsDefined(policy)) throw new ArgumentOutOfRangeException(nameof(policy));
         using var deadline = new CancellationTokenSource(timeout);
+        using var request = (service as KeyHandlerService)?.TemporaryCaptures.Acquire(filter, policy,
+            () => Complete(End(GestureCaptureStatus.Canceled)));
+        if (service is KeyHandlerService && request is null) return End(GestureCaptureStatus.Busy);
         using var canceled = token.Register(() => Complete(End(GestureCaptureStatus.Canceled)));
         using var expired = deadline.Token.Register(() => Complete(End(GestureCaptureStatus.Timeout)));
         try

@@ -19,6 +19,8 @@ internal sealed class ScannerState(ProfileSnapshot profile, CancellationToken li
     private readonly long[] _timestamps = new long[profile.EndDelimiter?.Length ?? 0];
     private int _start;
     private int _matched;
+    internal int Matched => _matched;
+    internal bool Extending { get; set; }
     private bool _started;
     public bool Active => _started || Buffer.Length > 0 || IsOverflowed || _matched > 0;
     public bool FixedCompletion { get; private set; }
@@ -106,6 +108,7 @@ internal sealed class ScannerState(ProfileSnapshot profile, CancellationToken li
 
     public void Reset()
     {
+        Extending = false;
         Buffer.Clear();
         Device = null;
         FirstTimestamp = 0;

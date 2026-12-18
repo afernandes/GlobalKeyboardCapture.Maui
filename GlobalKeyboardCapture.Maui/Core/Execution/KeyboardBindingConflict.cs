@@ -3,6 +3,8 @@
 /// <summary>A potential overlap across handler registrations. Device filters may prevent co-activation.</summary>
 public sealed record KeyboardBindingConflict
 {
+    /// <summary>Gets the potential relationship between the two commands.</summary>
+    public KeyboardConflictKind Kind { get; init; }
     /// <summary>First overlapping binding.</summary>
     public KeyBinding First { get; init; }
     /// <summary>Second overlapping binding.</summary>

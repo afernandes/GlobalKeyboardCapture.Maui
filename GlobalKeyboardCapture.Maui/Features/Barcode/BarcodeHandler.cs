@@ -19,23 +19,31 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
         OnReset?.Invoke();
     }
 
+    internal event Action<bool>? FrameObserved;
     internal Action? OnReset { get; set; }
 
     void IContextualResettableKeyHandler.ResetInput(KeyboardInputContext context)
     {
         InterruptMatching(context.Matches);
-        if (context.Reason != InputResetReason.RouteChanged) OnReset?.Invoke();
+        if (context.Reason is not (InputResetReason.RouteChanged or InputResetReason.FocusChanged or InputResetReason.DeviceDisconnected)) OnReset?.Invoke();
     }
 
     private void InterruptMatching(Func<KeyEventArgs, bool> matches)
     {
-        lock (_stateLock) _sessions.RemoveMatching(matches);
+        List<ScannerProgress>? interrupted = ProgressChanged is null ? null : [];
+        lock (_stateLock) _sessions.RemoveMatching(matches, interrupted);
+        if (interrupted is not null)
+            foreach (var item in interrupted) Report(item);
     }
 
-    internal void Interrupt(KeyEventArgs key)
+    /// <summary>Optional content-free scanner progress, delivered outside the state lock.</summary>
+    public event EventHandler<ScannerProgress>? ProgressChanged;
+
+    private void Report(ScannerProgress progress)
     {
-        lock (_stateLock)
-            _sessions.Remove(key);
+        if (ProgressChanged is not { } handlers) return;
+        foreach (EventHandler<ScannerProgress> handler in handlers.GetInvocationList())
+            Execution.Invoke(() => handler(this, progress), "ScannerProgress");
     }
 
     private readonly ProfileSnapshot[] _profiles;
@@ -66,7 +74,7 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
         _profiles = profiles;
         var clock = timeProvider ?? TimeProvider.System;
         _sessions = new BarcodeSessionRegistry(profiles, clock);
-        _recognizer = new BarcodeRecognizer(profiles, clock, _sessions, singleOutcome);
+        _recognizer = new BarcodeRecognizer(clock, _sessions, new ScannerProfileArbitrator(profiles[0].Policy, clock, Expire), singleOutcome);
     }
 
     /// <inheritdoc/>
@@ -98,18 +106,52 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
         lock (_stateLock)
         {
             ThrowIfDisposed();
-            batch = _recognizer.Process(key, ScanRejected is not null);
+            batch = _recognizer.Process(key, ScanRejected is not null || FrameObserved is not null || ProgressChanged is not null, ProgressChanged is not null);
         }
 
         if (batch.Accepted) key.Handled = true;
+        Publish(batch);
+    }
+
+    private void Expire(PendingBoundary pending)
+    {
+        var batch = new ScanBatch();
+        lock (_stateLock)
+        {
+            if (_isDisposed || pending.Frame.Pending != pending) return;
+            if (pending.Frame.States[0].Lifetime.IsCancellationRequested)
+            {
+                pending.Frame.Reset();
+                return;
+            }
+            ScannerProfileArbitrator.Flush(pending.Frame, ref batch);
+        }
+        Publish(batch);
+    }
+
+    private void Publish(ScanBatch batch)
+    {
         for (var i = 0; i < batch.Count; i++)
         {
             if (batch[i].Scan is { } scan)
+            {
+                FrameObserved?.Invoke(true);
                 OnScanCompleted(scan);
-            else if (batch[i].Rejection is { } rejection && ScanRejected is { } observers)
+                if (ProgressChanged is not null)
+                    Report(new(ScannerStage.Completed, scan.CharacterCount, scan.Device?.Id, scan.WindowId));
+            }
+            else if (batch[i].Rejection is { } rejection)
+            {
+                FrameObserved?.Invoke(false);
+                if (ProgressChanged is not null)
+                    Report(new(rejection.Reason == ScanRejectionReason.Timeout ? ScannerStage.Expired : ScannerStage.Rejected,
+                        0, null, rejection.WindowId));
+                if (ScanRejected is not { } observers) continue;
                 foreach (EventHandler<ScanRejection> observer in observers.GetInvocationList())
                     Execution.Invoke(() => observer(this, rejection), "ScanRejected");
+            }
         }
+        if (batch.Progress is { } progress) Report(progress);
     }
 
     private void OnScanCompleted(BarcodeScanResult result)

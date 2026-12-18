@@ -15,4 +15,7 @@ public sealed class GestureCaptureOptions
     public bool Exclusive { get; init; } = true;
     /// <summary>Restrict capture to matching devices or a window.</summary>
     public KeyboardDeviceFilter? Filter { get; init; }
+
+    /// <summary>How to handle an existing temporary capture.</summary>
+    public Core.Execution.TemporaryCapturePolicy Concurrency { get; init; }
 }

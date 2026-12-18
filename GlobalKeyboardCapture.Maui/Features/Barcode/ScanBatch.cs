@@ -6,11 +6,14 @@ namespace GlobalKeyboardCapture.Maui.Handlers;
 // Keep the common single-frame path allocation-free beyond the result itself.
 internal struct ScanBatch
 {
+    internal ScannerProgress? Progress { get; set; }
     private ScanOutcome _first;
     private List<ScanOutcome>? _rest;
     internal bool Accepted { get; private set; }
     internal int Count { get; private set; }
     internal readonly ScanOutcome this[int index] => index == 0 ? _first : _rest![index - 1];
+
+    internal void Reserve() => Accepted = true;
 
     internal void Add(BarcodeScanResult scan)
     {

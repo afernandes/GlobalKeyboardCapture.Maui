@@ -23,7 +23,7 @@ internal sealed record ProfileSnapshot(
     char? StartCharacter = null,
     string? EndDelimiter = null,
     int? FixedLength = null,
-    string? DeviceDescriptor = null)
+    string? DeviceDescriptor = null, ScannerMatchPolicy Policy = ScannerMatchPolicy.FirstValid)
 {
     private readonly int[] _failure = BuildFailure(EndDelimiter);
     internal ReadOnlySpan<int> Failure => _failure;
@@ -87,6 +87,7 @@ internal sealed record ProfileSnapshot(
     internal static ProfileSnapshot[] Compile(KeyHandlerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
+        if (!Enum.IsDefined(options.ScannerMatchPolicy)) throw new ArgumentOutOfRangeException(nameof(options.ScannerMatchPolicy));
         if (options.BarcodeProfiles.Count == 0)
         {
             ValidateLegacyOptions(options);
@@ -116,8 +117,11 @@ internal sealed record ProfileSnapshot(
         {
             var profile = options.BarcodeProfiles[i]
                 ?? throw new ArgumentException("Barcode profiles cannot contain null entries.", nameof(options));
-            profiles[i] = Create(profile);
+            profiles[i] = Create(profile) with { Policy = options.ScannerMatchPolicy };
         }
+        if (options.ScannerMatchPolicy == ScannerMatchPolicy.HighestPriority)
+            return profiles.Select((profile, i) => (profile, Priority: options.BarcodeProfiles[i].Priority))
+                .OrderByDescending(pair => pair.Priority).Select(pair => pair.profile).ToArray();
         return profiles;
     }
 

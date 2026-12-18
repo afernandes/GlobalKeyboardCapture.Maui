@@ -3,9 +3,10 @@ using GlobalKeyboardCapture.Maui.Core.Models;
 
 namespace GlobalKeyboardCapture.Maui.Handlers;
 
-internal sealed class BarcodeRecognizer(ProfileSnapshot[] profiles, TimeProvider clock, BarcodeSessionRegistry sessions, bool singleOutcome)
+internal sealed class BarcodeRecognizer(TimeProvider clock, BarcodeSessionRegistry sessions,
+    ScannerProfileArbitrator arbitration, bool singleOutcome)
 {
-    internal ScanBatch Process(KeyEventArgs key, bool observeRejections)
+    internal ScanBatch Process(KeyEventArgs key, bool observeRejections, bool observeProgress)
     {
         if (key.EventType != KeyboardEventType.KeyDown || key.ControlKey || key.AltKey || key.WindowsKey)
             return default;
@@ -14,60 +15,46 @@ internal sealed class BarcodeRecognizer(ProfileSnapshot[] profiles, TimeProvider
             ? captured : clock.GetTimestamp();
         var batch = new ScanBatch();
         List<ScanRejection>? rejected = null;
-        if (!HasProfile(key)) return batch;
-        var states = sessions.GetOrCreate(key, timestamp, observeRejections, ref rejected);
+        var frame = sessions.GetOrCreate(key, timestamp, observeRejections, ref rejected);
         batch.AddRejections(rejected);
         rejected?.Clear();
-        if (states is null) return batch;
+        if (frame is null) return batch;
 
-        var fallback = key.Key == KeyboardKey.Space ? ' ' : key.Character;
-        int length = key.Text?.Length ?? (fallback.HasValue ? 1 : 0);
-        for (var index = 0; index < Math.Max(1, length); index++)
+        var fallback = KeyboardTextResolver.Fallback(key);
+        var count = key.Text?.Length ?? (fallback.HasValue ? 1 : 0);
+        for (var index = 0; index < Math.Max(1, count); index++)
         {
-            char? character = length == 0 ? null : key.Text is null ? fallback : key.Text[index];
-
+            char? character = count == 0 ? null : key.Text is null ? fallback : key.Text[index];
+            arbitration.BeforeInput(frame, character, timestamp, ref batch);
             BarcodeScanResult? completed = null;
-            foreach (var state in states)
+            var length = -1;
+            var fixedFrame = false;
+            foreach (var state in frame.States)
             {
                 var profile = state.Profile;
-                if (!IsApplicable(profile, key)) continue;
+                if (frame.Pending is not null && !state.Extending) continue;
                 if (state.ResetIfExpired(clock, timestamp) && observeRejections)
                     batch.Add(new ScanRejection(profile.Name, ScanRejectionReason.Timeout, key.WindowId));
-
                 var logical = profile.EndDelimiter is null && profile.TerminatorKeys.Contains(key.Key);
                 if (logical && index > 0) continue;
                 if (!logical && !state.Feed(character, key.Device, timestamp)) continue;
-                if (completed is null && (state.Buffer.Length > 0 || state.IsOverflowed))
+                if ((completed is null || arbitration.Independent) && (state.Buffer.Length > 0 || state.IsOverflowed))
                 {
+                    length = state.Buffer.Length;
+                    fixedFrame = state.FixedCompletion;
                     var scan = BarcodeValidator.TryCompleteScan(clock, observeRejections, state, key, logical, character, ref rejected);
                     if (scan is not null)
                     {
                         completed = scan;
+                        if (arbitration.Independent) batch.Add(scan);
                     }
                 }
                 state.Reset();
             }
-
-            if (completed is not null)
-                batch.Add(completed);
-            if (!singleOutcome)
-                batch.AddRejections(rejected);
-            else if (completed is null && rejected is { Count: > 0 })
-                batch.Add(rejected[0]);
+            arbitration.Decide(frame, completed, rejected, length, fixedFrame, timestamp, singleOutcome, ref batch);
             rejected?.Clear();
         }
+        if (observeProgress) batch.Progress = frame.Progress();
         return batch;
     }
-
-    private bool HasProfile(KeyEventArgs key)
-    {
-        foreach (var profile in profiles)
-            if (IsApplicable(profile, key)) return true;
-        return false;
-    }
-
-    private static bool IsApplicable(ProfileSnapshot profile, KeyEventArgs key) =>
-        (!profile.DeviceId.HasValue || key.Device?.Id == profile.DeviceId.Value)
-        && (profile.DeviceDescriptor is null
-            || string.Equals(profile.DeviceDescriptor, key.Device?.Descriptor, StringComparison.OrdinalIgnoreCase));
 }

@@ -14,5 +14,9 @@ public enum GestureCaptureStatus
     /// <summary>The key does not represent a supported gesture.</summary>
     InvalidGesture,
     /// <summary>Samples were inconsistent or did not provide usable timing data.</summary>
-    InconsistentSamples
+    InconsistentSamples,
+    /// <summary>A competing request already owns the requested input.</summary>
+    Busy,
+    /// <summary>A context change interrupted the current sample.</summary>
+    Interrupted
 }

@@ -1,6 +1,23 @@
 # GlobalKeyboardCapture.Maui — plano de evolução
 
+## Versão 2.4.0 em desenvolvimento
+
+O [guia de migração](docs/capture-24.md) mostra as políticas e os limites. A numeração abaixo acompanha os vinte itens da revisão.
+
+| Itens | Entrega | Como verificar |
+| --- | --- | --- |
+| 1–2 | Eliminação de leituras duplicadas e arbitragem de delimitadores | Fragmentação aleatória, perfis simultâneos e relógio simulado |
+| 3–4 | Texto compartilhado e interrupções da calibração | Foco, modal e desconexão |
+| 5–7 | Propriedade dos registros, descarte contextual de ações e resultado do despacho | Tokens duplicados e falha antes ou depois da execução |
+| 8–10 | Ciclo de vida isolado, interrupções e filtros por origem | Suíte de captura e roteamento |
+| 11–13 | Coordenação temporária, catálogo de conflitos e perfis atômicos | Concorrência e troca de usuário |
+| 14–16 | Validação da calibração, saúde e progresso | Amostras rejeitadas, contadores e eventos |
+| 17–18 | Atualização incremental de XAML, seleção de perfis e exemplo MVVM | Integração Windows com duas janelas |
+| 19–20 | Testes, benchmarks, gerador, documentação e compatibilidade | Comparar o pacote com 2.3.0 e executar a [validação de release](docs/release.md) |
+
 ## Entregas verificadas
+
+A [versão 2.3.0](https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.3.0) inclui atalhos configuráveis, captura de gestos, calibração e registros em lote. Consulte o [PR #16](https://github.com/afernandes/GlobalKeyboardCapture.Maui/pull/16), a [CI](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/50330153800) e a [publicação](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/50332776546).
 
 A [versão 2.2.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.2.0) inclui leitura assíncrona, escopos hierárquicos, comandos XAML e roteamento indexado. Consulte o [PR #14](https://github.com/afernandes/GlobalKeyboardCapture.Maui/pull/14), a [CI do merge](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/50151789144) e a [publicação](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/50154540302).
 
@@ -12,7 +29,7 @@ A [versão 2.1.0](https://github.com/afernandes/GlobalKeyboardCapture.Maui/relea
 - Validar os projetos experimentais GS1 e Generators em consumidores antes de considerar sua publicação independente.
 - Manter o núcleo privado até concluir os [critérios de compatibilidade](docs/core-evaluation.md).
 
-## Quinze itens em ordem de implementação
+## Histórico dos quinze itens da versão 2.3.0
 
 | Item | Resultado | Verificação ou limite |
 | --- | --- | --- |
