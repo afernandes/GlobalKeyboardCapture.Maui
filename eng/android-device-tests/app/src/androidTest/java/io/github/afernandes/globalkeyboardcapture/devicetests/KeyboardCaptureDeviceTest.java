@@ -15,6 +15,7 @@ import android.view.KeyEvent;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.BySelector;
 import androidx.test.uiautomator.Direction;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
@@ -36,10 +37,10 @@ public final class KeyboardCaptureDeviceTest {
         UiDevice device = UiDevice.getInstance(instrumentation);
         Context context = instrumentation.getContext();
         launchSample(context, device);
-        // Keep both key labels visible on short displays after the page has loaded.
+        // Wait for the actual output label. A nearby control can be visible while the label is offscreen.
         assertTrue("The diagnostics page did not load.",
             device.wait(Until.hasObject(By.text("Keyboard diagnostics")), 30_000));
-        scrollAndWaitForText(device, "Enable this page's capture scope");
+        scrollAndWaitForText(device, "Press a physical keyboard key\u2026");
         device.waitForIdle();
 
         pressAndExpect(device, KeyEvent.KEYCODE_F1, "F1");
@@ -104,26 +105,38 @@ public final class KeyboardCaptureDeviceTest {
     }
 
     private static void waitForText(UiDevice device, String text) {
-        assertTrue("Text was not rendered: " + text,
-            device.wait(Until.hasObject(By.text(text)), TIMEOUT_MILLISECONDS));
+        assertRendered(device, By.text(text), text);
     }
 
     private static void waitForTextContaining(UiDevice device, String text) {
-        assertTrue("Text fragment was not rendered: " + text,
-            device.wait(Until.hasObject(By.textContains(text)), TIMEOUT_MILLISECONDS));
+        assertRendered(device, By.textContains(text), text);
+    }
+
+    private static void assertRendered(UiDevice device, BySelector selector, String text) {
+        if (device.wait(Until.hasObject(selector), TIMEOUT_MILLISECONDS))
+            return;
+
+        // A layout pass can move the result outside the accessibility viewport.
+        // Find the same rendered value without injecting the key a second time.
+        Log.i(TAG, "Looking for offscreen output: " + text);
+        findInPage(device, selector, text);
     }
 
     private static void scrollAndWaitForText(UiDevice device, String text) {
-        UiObject2 renderedText = device.findObject(By.text(text));
-        if (renderedText != null)
+        findInPage(device, By.text(text), text);
+    }
+
+    private static void findInPage(UiDevice device, BySelector selector, String text) {
+        if (device.hasObject(selector))
             return;
 
-        UiObject2 scrollable = device.findObject(By.scrollable(true));
-        assertNotNull("No scrollable view was rendered.", scrollable);
-
-        renderedText = scrollable.scrollUntil(
-            Direction.DOWN,
-            Until.findObject(By.text(text)));
-        assertNotNull("Text was not rendered while scrolling: " + text, renderedText);
+        for (Direction direction : new Direction[] { Direction.DOWN, Direction.UP }) {
+            UiObject2 scrollable = device.findObject(By.scrollable(true));
+            assertNotNull("No scrollable view was rendered.", scrollable);
+            if (scrollable.scrollUntil(direction, Until.findObject(selector)) != null)
+                break;
+        }
+        assertTrue("Text was not rendered while scrolling: " + text,
+            device.wait(Until.hasObject(selector), TIMEOUT_MILLISECONDS));
     }
 }
