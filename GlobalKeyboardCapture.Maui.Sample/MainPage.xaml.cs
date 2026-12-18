@@ -1,11 +1,11 @@
-﻿using System.Diagnostics;
-using GlobalKeyboardCapture.Maui.Sample.Diagnostics;
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
+using System.Diagnostics;
+using GlobalKeyboardCapture.Maui.Configuration;
+using GlobalKeyboardCapture.Maui.Core.Execution;
 using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
 using GlobalKeyboardCapture.Maui.Handlers;
-using GlobalKeyboardCapture.Maui.Core.Execution;
-using GlobalKeyboardCapture.Maui.Configuration;
+using GlobalKeyboardCapture.Maui.Sample.Diagnostics;
 
 namespace GlobalKeyboardCapture.Maui.Sample;
 
@@ -33,7 +33,15 @@ public partial class MainPage : ContentPage
 
     public System.Windows.Input.ICommand ClearLogCommand { get; }
 
+    private readonly IKeyboardShortcutService _shortcuts;
+    private readonly ScannerCalibrationService _calibration;
+    private readonly KeyGestureReader _reader;
+    private CancellationTokenSource? _operation;
+
     public MainPage(
+        IKeyboardShortcutService shortcuts,
+        ScannerCalibrationService calibration,
+        KeyGestureReader reader,
         IKeyHandlerService keyHandlerService,
         IGlobalHotkeyService globalHotkeyService,
         IKeyboardDeviceService devices,
@@ -46,6 +54,9 @@ public partial class MainPage : ContentPage
         RevealSwitch.IsToggled = true;
 #endif
 
+        _shortcuts = shortcuts;
+        _calibration = calibration;
+        _reader = reader;
         _devices = devices;
         _keyHandlerService = keyHandlerService;
         _globalHotkeyService = globalHotkeyService;
@@ -77,10 +88,14 @@ public partial class MainPage : ContentPage
         _sequenceHandler.Execution.Failed += OnActionFailed;
 
         _pageScope = _keyHandlerService.CreateScope("Main diagnostics page");
-        _pageScope.RegisterHandler(_keyDisplayHandler, priority: 100);
-        _pageScope.RegisterHandler(_barcodeHandler, priority: 50);
-        _pageScope.RegisterHandler(_sequenceHandler, priority: 25);
-        _pageScope.RegisterHandler(_hotkeyHandler);
+        _gestureRegistrations.Add(_pageScope.RegisterHandlers(batch =>
+        {
+            batch.Add(_keyDisplayHandler, priority: 100);
+            batch.Add(_barcodeHandler, priority: 50);
+            batch.Add(_sequenceHandler, priority: 25);
+            batch.Add(_hotkeyHandler);
+        }));
+        RefreshShortcut();
 
         RegisterGestures();
         TryRegisterGlobalHotkey();
@@ -122,7 +137,76 @@ public partial class MainPage : ContentPage
         _barcodeHandler.Execution.Failed -= OnActionFailed;
         _sequenceHandler.Execution.Failed -= OnActionFailed;
         UpdatePipelineStatus();
+        _operation?.Cancel();
         base.OnDisappearing();
+    }
+
+    private void RefreshShortcut()
+    {
+        if (_shortcuts.TryGetGesture("diagnostics.clear", out var gesture))
+            ShortcutLabel.Text = $"{gesture} clears the diagnostic stream.";
+    }
+
+    private void OnResetShortcuts(object? sender, EventArgs e)
+    {
+        if (_operation is not null) return;
+        _shortcuts.Reset();
+        RefreshShortcut();
+        CaptureStatus.Text = "Default shortcuts restored.";
+    }
+
+    private void OnCancelCapture(object? sender, EventArgs e) => _operation?.Cancel();
+
+    private async void OnChangeShortcut(object? sender, EventArgs e) => await CaptureAsync(false);
+
+    private async void OnCalibrate(object? sender, EventArgs e) => await CaptureAsync(true);
+
+    private async Task CaptureAsync(bool calibrate)
+    {
+        if (_operation is not null || _pageScope is null) return;
+        using var operation = new CancellationTokenSource();
+        _operation = operation;
+        CancelCapture.IsVisible = true;
+        try
+        {
+            KeyboardDeviceFilter? filter = null;
+#if WINDOWS || ANDROID
+            filter = KeyboardPageScope.ForWindow(Window);
+#endif
+            if (calibrate)
+            {
+                CaptureStatus.Text = "Scan three codes with Enter or Tab. Esc cancels.";
+                var result = await _calibration.CalibrateAsync(new() { SampleCount = 3, Filter = filter }, operation.Token);
+                CaptureStatus.Text = result.Status == GestureCaptureStatus.Success
+                    ? $"P95 {result.P95Milliseconds:F1} ms · Suggested timeout {result.CreateSuggestedProfile("Trial").InterCharacterTimeout.TotalMilliseconds:F0} ms"
+                    : result.Status.ToString();
+            }
+            else
+            {
+                CaptureStatus.Text = "Press a new shortcut or Esc to cancel.";
+                var result = await _reader.CaptureAsync(new() { Filter = filter }, operation.Token);
+                if (operation.IsCancellationRequested || result.Gesture is not { } gesture)
+                    CaptureStatus.Text = result.Status.ToString();
+                else if (_shortcuts.TryGetGesture("diagnostics.clear", out var current) && current == gesture)
+                    CaptureStatus.Text = "Shortcut unchanged.";
+                else if (_keyHandlerService is Core.Services.KeyHandlerService inspector &&
+                    inspector.GetRegisteredBindings().Any(binding => binding.Gesture == gesture))
+                    CaptureStatus.Text = "That shortcut is already in use.";
+                else
+                    CaptureStatus.Text = _shortcuts.TryRebind("diagnostics.clear", gesture)
+                        ? "Shortcut updated." : "Shortcut conflict.";
+                RefreshShortcut();
+            }
+        }
+        catch (Exception ex)
+        {
+            CaptureStatus.Text = $"Capture failed ({ex.GetType().Name}).";
+        }
+        finally
+        {
+            CancelCapture.IsVisible = false;
+            _operation = null;
+        }
     }
 
     private void RegisterGestures()

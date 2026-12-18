@@ -9,7 +9,7 @@
 
     <keys:Keyboard.Bindings>
         <keys:KeyboardBinding x:DataType="local:MainPage"
-                              Gesture="Ctrl+L"
+                              ShortcutId="diagnostics.clear"
                               Priority="20"
                               Command="{Binding ClearLogCommand}" />
     </keys:Keyboard.Bindings>
@@ -119,7 +119,12 @@
                     <Label x:Name="ConflictsLabel" LineBreakMode="WordWrap" />
                     <Button Text="Inspect active shortcuts" Clicked="OnInspectClicked" />
                     <Button Text="Copy anonymous counters as JSON" Clicked="OnExportClicked" />
-                    <Label Text="Ctrl+L clears the diagnostic stream." FontSize="13" />
+                    <Label x:Name="ShortcutLabel" Text="Ctrl+L clears the diagnostic stream." FontSize="13" />
+                    <Button Text="Change clear shortcut" Clicked="OnChangeShortcut" />
+                    <Button Text="Restore default shortcuts" Clicked="OnResetShortcuts" />
+                    <Button Text="Calibrate scanner" Clicked="OnCalibrate" />
+                    <Label x:Name="CaptureStatus" />
+                    <Button x:Name="CancelCapture" Text="Cancel capture" IsVisible="False" Clicked="OnCancelCapture" />
                 </VerticalStackLayout>
             </Border>
 

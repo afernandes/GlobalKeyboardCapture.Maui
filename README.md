@@ -2,18 +2,20 @@
 
 English | [Español](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/main/README.es-ES.md)
 
-> **New in 2.2.0** — [Read barcodes asynchronously, nest capture scopes and bind XAML commands](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/docs/capture-preview.md). The sample hides input by default. Only reveal synthetic test data.
+> **New in 2.3.0** — [Remappable shortcuts, gesture capture, scanner calibration and migration guidance](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/capture-23.md). Page bindings now default to window routing on Windows and Android. Changing exclusive or bubbling routes resets affected partial input by default.
+
+> **Also available** — [Read barcodes asynchronously, nest capture scopes and bind XAML commands](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/capture-preview.md). The sample hides input by default. Only reveal synthetic test data.
 
 Application-wide physical-keyboard capture for .NET MAUI, with typed hotkeys, keyboard-wedge barcode scanning, key sequences, diagnostics, and Windows operating-system global hotkeys.
 
 [![NuGet](https://img.shields.io/nuget/v/GlobalKeyboardCapture.Maui.svg)](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/)
 [![NuGet downloads](https://img.shields.io/nuget/dt/GlobalKeyboardCapture.Maui.svg)](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/LICENSE)
 [![.NET](https://img.shields.io/badge/.NET_MAUI-10.0-512BD4)](https://dotnet.microsoft.com/apps/maui)
 
 > **Application-wide is not OS-global.** Normal handlers capture keys while one of the application's windows is active. `IGlobalHotkeyService` is a separate Windows-only feature that can activate while another application has focus.
 
-[NuGet 2.2.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.2.0) · [Release notes](https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.2.0) · [API reference](https://afernandes.github.io/GlobalKeyboardCapture.Maui/) · [Wiki em português](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki)
+[NuGet 2.3.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.3.0) · [Release notes](https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.3.0) · [API reference](https://afernandes.github.io/GlobalKeyboardCapture.Maui/) · [Wiki em português](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki)
 
 | Goal | Start here |
 |---|---|
@@ -52,10 +54,10 @@ Minimum platform versions for 2.x are Android 5.0 (API 21), Windows 10 build 177
 
 ## Installation
 
-Version 2.2.0 targets .NET MAUI 10. For migration from 1.x, review the [breaking changes](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/CHANGELOG.md).
+Version 2.3.0 targets .NET MAUI 10. For migration from 1.x, review the [breaking changes](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/CHANGELOG.md).
 
 ```bash
-dotnet add package GlobalKeyboardCapture.Maui --version 2.2.0
+dotnet add package GlobalKeyboardCapture.Maui --version 2.3.0
 ```
 
 ## Configure MAUI
@@ -100,8 +102,8 @@ public static MauiApp CreateMauiApp()
 Use a scope or retain the returned registration token. Higher priorities run first; equal priorities preserve registration order. Prefer `KeyboardHandlerFactory` for caller-owned page handlers instead of resolving disposable transients from the root container.
 
 ```csharp
-using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Configuration;
+using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
 using GlobalKeyboardCapture.Maui.Handlers;
 using Microsoft.Maui.ApplicationModel;
@@ -162,7 +164,7 @@ Calling `RegisterHandler` more than once for the same handler and scope is idemp
 
 The example retains its handlers while the page can reappear. Dispose caller-owned handlers when their owner is permanently retired. Scope disposal removes registrations, not ownership of the handler itself. Do not share a stateful handler across scopes with independent lifetimes: resetting that instance affects every registration using it.
 
-This page example is mirrored in [CheckoutPage.cs](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/docs/snippets/CheckoutPage.cs), compiled by the sample for each target. A test checks that the README and compiled source remain identical.
+This page example is mirrored in [CheckoutPage.cs](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/snippets/CheckoutPage.cs), compiled by the sample for each target. A test checks that the README and compiled source remain identical.
 
 ## Typed gestures and app-wide hotkeys
 
@@ -186,7 +188,7 @@ The string API remains available and is case/order insensitive. Aliases include 
 
 `KeyGesture.ToString()` and `KeyEventArgs.ToString()` use the canonical modifier order `Ctrl+Alt+Shift+Win`. That representation is a compatibility contract.
 
-Use `KeyBinding` to distinguish physical locations, for example `new KeyBinding(KeyGesture.Parse("Ctrl+Enter"), KeyLocation.Numpad)`. Location-specific hotkeys take precedence over a generic registration of the same gesture. `TryRegisterHotkey` rejects overlaps without replacing an existing binding. See [hotkeys and conflict detection](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/docs/hotkeys.md).
+Use `KeyBinding` to distinguish physical locations, for example `new KeyBinding(KeyGesture.Parse("Ctrl+Enter"), KeyLocation.Numpad)`. Location-specific hotkeys take precedence over a generic registration of the same gesture. `TryRegisterHotkey` rejects overlaps without replacing an existing binding. See [hotkeys and conflict detection](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/hotkeys.md).
 
 ## Commands and async hotkeys
 
@@ -300,7 +302,7 @@ options.BarcodeProfiles.Add(profile);
 
 `ScanCompleted` exposes decoded and raw values, profile, duration, character count, terminator, and device metadata. `BarcodeScanned` remains as a value-only compatibility event. Both events run synchronously; marshal UI work yourself. Subscriber failures are isolated and reported through `Execution.Failed`.
 
-Prefixes and suffixes above are literal text, not names for control characters. Lengths use UTF-16 units (`string.Length`). Overflow discards the rest of the frame until a terminator, timeout or reset; it must not turn a truncated suffix into a valid scan. Buffers are independent per profile, platform, window, device ID and connection, with at most 64 device sessions per handler. Unknown device IDs share a session per platform and window. See [scanner framing and limitations](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/docs/scanner.md).
+Prefixes and suffixes above are literal text, not names for control characters. Lengths use UTF-16 units (`string.Length`). Overflow discards the rest of the frame until a terminator, timeout or reset; it must not turn a truncated suffix into a valid scan. Buffers are independent per profile, platform, window, device ID and connection, with at most 64 device sessions per handler. Unknown device IDs share a session per platform and window. See [scanner framing and limitations](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/scanner.md).
 
 ### Framed and fixed-length scans
 
@@ -359,7 +361,7 @@ Suspension, scope deactivation and handler removal reset built-in partial scans/
 
 ## Diagnostics and device metadata
 
-The [sample](https://github.com/afernandes/GlobalKeyboardCapture.Maui/tree/v2.2.0/GlobalKeyboardCapture.Maui.Sample) lists active bindings and conflicts, tests shortcuts and exports aggregate counters and UI timing. Use synthetic data when revealing input. Ctrl+L clears the diagnostic log.
+The [sample](https://github.com/afernandes/GlobalKeyboardCapture.Maui/tree/v2.3.0/GlobalKeyboardCapture.Maui.Sample) lists active bindings and conflicts, tests shortcuts and exports aggregate counters and UI timing. Use synthetic data when revealing input. Ctrl+L clears the diagnostic log.
 
 Enable diagnostics only while investigating input. Configuration is snapshotted when services/adapters are constructed; configure it before building the app. Diagnostics omit key content, native codes, flags and device identity by default.
 
@@ -378,7 +380,7 @@ keyboard.DiagnosticEvent += (_, diagnostic) =>
 
 Normalized events expose platform, event type, physical location, native key/scan codes, repeat count, and `KeyboardDeviceInfo`. Native device metadata is best effort; Apple exposes the coalesced physical keyboard rather than a per-device identifier.
 
-Set `IncludeSensitiveDiagnosticData = true` only with explicit consent in a controlled session. This is diagnostic redaction, not redaction of events delivered to handlers. Never collect passwords or payment data. Inject `IKeyboardCaptureStateProvider` for `CaptureState` and `IKeyboardBindingInspector` for `GetBindingConflicts()` (namespace `Core.Execution`). Both share the pipeline singleton; concrete APIs remain available. Declared capabilities do not prove hardware delivery. See [public contracts](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/docs/public-contracts.md). [Recording and replay](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/docs/audit-stabilization.md#diagnóstico-teste-e-replay) are bounded, in-memory and redacted by default; replay targets a handler, never the OS.
+Set `IncludeSensitiveDiagnosticData = true` only with explicit consent in a controlled session. This is diagnostic redaction, not redaction of events delivered to handlers. Never collect passwords or payment data. Inject `IKeyboardCaptureStateProvider` for `CaptureState` and `IKeyboardBindingInspector` for `GetBindingConflicts()` (namespace `Core.Execution`). Both share the pipeline singleton; concrete APIs remain available. Declared capabilities do not prove hardware delivery. See [public contracts](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/public-contracts.md). [Recording and replay](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/audit-stabilization.md#diagnóstico-teste-e-replay) are bounded, in-memory and redacted by default; replay targets a handler, never the OS.
 
 ## Route input by device
 
@@ -408,7 +410,7 @@ Device metadata is best effort. A filter with device-specific criteria rejects e
 
 Set `options.EnableMetrics = true` only when a `MeterListener` or OpenTelemetry pipeline consumes the meter `GlobalKeyboardCapture.Maui`. Stable counters cover received, dispatched, ignored, repeated, handler invocation/error counts, and handler duration. Metrics are disabled by default; the disabled dispatch path does not initialize instruments or read a clock.
 
-`keyboard.actions.duration` and `keyboard.actions.errors` measure executed callbacks separately from handler dispatch. Factory-created handlers inherit the metrics setting. See [metrics and benchmark gates](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/docs/metrics.md).
+`keyboard.actions.duration` and `keyboard.actions.errors` measure executed callbacks separately from handler dispatch. Factory-created handlers inherit the metrics setting. See [metrics and benchmark gates](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/metrics.md).
 
 ## Key-up and repeat events
 
@@ -468,7 +470,7 @@ public sealed class ProductLookupHandler : IAsyncKeyHandler
 
 Async handlers receive a detached snapshot without the native event reference. Each registration has a serial queue (`AsyncQueueCapacity = 256` by default); different registrations can run concurrently. A full queue rejects the newest event without blocking native input, so delivery is not lossless under saturation. They cannot change native propagation through `Handled`.
 
-Suspension, scope deactivation, removal and service disposal cancel active work cooperatively and discard pending work. Concrete `KeyHandlerService.DisposeAsync()` waits for workers; code that ignores cancellation can prevent completion. Never await disposal from the handler being stopped. See [execution contracts](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/docs/audit-stabilization.md#execução-assíncrona).
+Suspension, scope deactivation, removal and service disposal cancel active work cooperatively and discard pending work. Concrete `KeyHandlerService.DisposeAsync()` waits for workers; code that ignores cancellation can prevent completion. Never await disposal from the handler being stopped. See [execution contracts](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/audit-stabilization.md#execução-assíncrona).
 
 ## Custom synchronous handlers
 
@@ -523,7 +525,7 @@ The package is marked `IsTrimmable` and `IsAotCompatible`, does not root its ent
 - `IKeyHandlerService` now includes attachment leases, priorities, scopes, suspension, diagnostics, and state introspection.
 - iOS and Mac Catalyst are first-class targets; unsupported OS-global hotkeys are discoverable through `IsSupported`.
 
-See [CHANGELOG.md](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/CHANGELOG.md) for the full release history and [ROADMAP.md](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/ROADMAP.md) for validation status and future work.
+See [CHANGELOG.md](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/CHANGELOG.md) for the full release history and [ROADMAP.md](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/ROADMAP.md) for validation status and future work.
 
 ## Build and test
 
@@ -543,8 +545,8 @@ Issues and pull requests are welcome. Include the platform, native diagnostic fi
 
 Collect sensitive diagnostic fields only in a controlled reproduction and remove personal content and device identifiers before posting. Build the sample for every affected target, not just the library. Run MAUI builds serially with `--disable-build-servers`; do not pass that option to the Microsoft.Testing.Platform test runner.
 
-On Windows, also run `dotnet test --project GlobalKeyboardCapture.Maui.ConsumerTests/GlobalKeyboardCapture.Maui.ConsumerTests.csproj -c Release` to test the real library assembly. Build/test success is not physical keyboard validation. See [release gates](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/docs/release.md), [Android device validation](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/docs/android-device-validation.md) and the [roadmap](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/ROADMAP.md) before publication.
+On Windows, also run `dotnet test --project GlobalKeyboardCapture.Maui.ConsumerTests/GlobalKeyboardCapture.Maui.ConsumerTests.csproj -c Release` to test the real library assembly. Build/test success is not physical keyboard validation. See [release gates](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/release.md), [Android device validation](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/android-device-validation.md) and the [roadmap](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/ROADMAP.md) before publication.
 
 ## License
 
-Licensed under the [MIT License](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.2.0/LICENSE). Copyright Anderson Fernandes do Nascimento.
+Licensed under the [MIT License](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/LICENSE). Copyright Anderson Fernandes do Nascimento.

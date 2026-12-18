@@ -5,14 +5,14 @@ namespace GlobalKeyboardCapture.Maui.Core.Services;
 
 internal readonly record struct ScopeRoute(CaptureScope? Exclusive, CaptureScope? Bubble)
 {
-    internal static ScopeRoute Select(CaptureScope[] scopes, KeyEventArgs key)
+    internal static ScopeRoute Select(CaptureScope[] scopes, KeyEventArgs key, bool frozen = false)
     {
         CaptureScope? exclusive = null;
         CaptureScope? bubble = null;
         for (var i = scopes.Length - 1; i >= 0; i--)
         {
             var scope = scopes[i];
-            if (!scope.IsEnabled || !scope.Matches(key)) continue;
+            if ((!frozen && !scope.IsEnabled) || !scope.Matches(key)) continue;
             if (scope.Mode == CaptureScopeMode.Exclusive)
             {
                 exclusive = scope;
@@ -22,7 +22,7 @@ internal readonly record struct ScopeRoute(CaptureScope? Exclusive, CaptureScope
         for (var i = scopes.Length - 1; i >= 0; i--)
         {
             var scope = scopes[i];
-            if (scope.Mode == CaptureScopeMode.Bubble && scope.IsEnabled && scope.Matches(key)
+            if (scope.Mode == CaptureScopeMode.Bubble && (frozen || scope.IsEnabled) && scope.Matches(key)
                 && (exclusive is null || scope.IsWithin(exclusive)))
             {
                 bubble = scope;

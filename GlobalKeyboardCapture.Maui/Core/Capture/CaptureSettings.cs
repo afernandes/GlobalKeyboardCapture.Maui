@@ -13,6 +13,8 @@ internal sealed class CaptureSettings
         if (!Enum.IsDefined(options.FocusInterruption)) throw new ArgumentOutOfRangeException(nameof(options.FocusInterruption));
         if (!Enum.IsDefined(options.SequenceOverlapPolicy)) throw new ArgumentOutOfRangeException(nameof(options.SequenceOverlapPolicy));
 
+        if (!Enum.IsDefined(options.ScopeInterruption)) throw new ArgumentOutOfRangeException(nameof(options.ScopeInterruption));
+        ScopeInterruption = options.ScopeInterruption;
         FocusPolicy = options.FocusPolicy;
         FocusInterruption = options.FocusInterruption;
         AsyncQueueCapacity = options.AsyncQueueCapacity;
@@ -26,6 +28,7 @@ internal sealed class CaptureSettings
         SequenceOverlapPolicy = options.SequenceOverlapPolicy;
     }
 
+    internal ScopeInterruptionPolicy ScopeInterruption { get; }
     internal KeyboardFocusPolicy FocusPolicy { get; }
     internal FocusInterruptionPolicy FocusInterruption { get; }
     internal int AsyncQueueCapacity { get; }

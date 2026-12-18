@@ -1,11 +1,11 @@
-﻿using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
-using GlobalKeyboardCapture.Maui.Core.Execution;
-using KeyEventArgs = GlobalKeyboardCapture.Maui.Core.Models.KeyEventArgs;
+﻿using GlobalKeyboardCapture.Maui.Core.Execution;
 using Microsoft.UI.Input;
-using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 using Windows.System;
 using Windows.UI.Core;
+using DispatcherQueueTimer = Microsoft.UI.Dispatching.DispatcherQueueTimer;
+using KeyEventArgs = GlobalKeyboardCapture.Maui.Core.Models.KeyEventArgs;
 
 namespace GlobalKeyboardCapture.Maui;
 

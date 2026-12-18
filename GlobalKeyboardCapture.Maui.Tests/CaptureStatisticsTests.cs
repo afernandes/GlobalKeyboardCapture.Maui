@@ -14,7 +14,10 @@ public sealed class CaptureStatisticsTests
         stats.ObserveDispatch(Stopwatch.GetTimestamp());
         stats.ObserveScan(new BarcodeScanResult
         {
-            Value = "sensitive", RawValue = "private", ProfileName = "secret", Device = new(123)
+            Value = "sensitive",
+            RawValue = "private",
+            ProfileName = "secret",
+            Device = new(123)
         });
         stats.Reject();
 

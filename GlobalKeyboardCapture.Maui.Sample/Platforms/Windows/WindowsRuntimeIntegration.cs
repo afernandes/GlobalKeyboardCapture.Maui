@@ -74,6 +74,10 @@ internal static class WindowsRuntimeIntegration
             evidence.Add("PASS XamlBindings");
             if (Environment.GetEnvironmentVariable("GKC_XAML_ONLY") == "1")
             {
+#if WINDOWS_INTEGRATION
+                await VerifyWindowBindingsAsync(page, service);
+                evidence.Add("PASS WindowBindingIsolation");
+#endif
                 evidence.Add("RESULT PASS");
                 await File.WriteAllLinesAsync(outputPath, evidence);
                 Environment.Exit(0);
@@ -149,6 +153,42 @@ internal static class WindowsRuntimeIntegration
         Environment.Exit(exitCode);
     }
 
+#if WINDOWS_INTEGRATION
+    // Exercise real pages and routing without sending input to the desktop.
+    [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Method, Name = "HandleKeyPress")]
+    private static extern void Dispatch(Core.Services.KeyHandlerService service, KeyEventArgs args);
+
+    private static async Task VerifyWindowBindingsAsync(Page page, IKeyHandlerService service)
+    {
+        int left = 0, right = 0;
+        var first = new Xaml.KeyboardBinding { Gesture = "F12", Command = new Command(() => left++) };
+        Xaml.Keyboard.GetBindings(page).Add(first);
+        var other = new ContentPage { Content = new Label { Text = "Routing test" } };
+        var second = new Xaml.KeyboardBinding { Gesture = "F12", Command = new Command(() => right++) };
+        Xaml.Keyboard.GetBindings(other).Add(second);
+        var window = new Microsoft.Maui.Controls.Window(other);
+        Application.Current!.OpenWindow(window);
+        try
+        {
+            await WaitUntilAsync(() => other.IsLoaded && service.PlatformViewCount == 2, "second page");
+            var id = Configuration.KeyboardPageScope.ForWindow(window).WindowId!.Value;
+            var pipeline = (Core.Services.KeyHandlerService)service;
+            Dispatch(pipeline, new KeyEventArgs { WindowId = id, Key = KeyboardKey.F12 });
+            await WaitUntilAsync(() => right == 1, "second command");
+            second.Gesture = "F11";
+            Dispatch(pipeline, new KeyEventArgs { WindowId = id, Key = KeyboardKey.F12 });
+            Dispatch(pipeline, new KeyEventArgs { WindowId = id, Key = KeyboardKey.F11 });
+            await WaitUntilAsync(() => right == 2, "updated command");
+            if (left != 0) throw new InvalidOperationException("Shortcut crossed windows.");
+        }
+        finally
+        {
+            Xaml.Keyboard.GetBindings(page).Remove(first);
+            Application.Current.CloseWindow(window);
+        }
+    }
+#endif
+
     private static void VerifyBindings(Page page, IKeyHandlerService service)
     {
         var bindings = Xaml.Keyboard.GetBindings(page);
@@ -162,6 +202,13 @@ internal static class WindowsRuntimeIntegration
         bindings.Add(probe);
         if (!HasProbe() || !ReferenceEquals(probe.BindingContext, page.BindingContext))
             throw new InvalidOperationException("The live collection did not register the shortcut.");
+        var shortcuts = page.Handler!.MauiContext!.Services.GetRequiredService<IKeyboardShortcutService>();
+        if (!shortcuts.TryRebind("diagnostics.clear", new KeyGesture(KeyboardKey.F10)) ||
+            !pipeline.GetRegisteredBindings().Any(item => item.Gesture.Key == KeyboardKey.F10) || !HasProbe())
+            throw new InvalidOperationException("Shortcut mapping did not refresh independently.");
+        shortcuts.Reset();
+        if (pipeline.GetRegisteredBindings().Any(item => item.Gesture.Key == KeyboardKey.F10))
+            throw new InvalidOperationException("Shortcut reset retained a stale gesture.");
         bindings.Remove(probe);
         if (HasProbe() || probe.BindingContext is not null)
             throw new InvalidOperationException("The removed shortcut was retained.");

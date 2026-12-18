@@ -12,7 +12,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
 {
     private readonly object _lockObject = new();
     private readonly KeyboardEventPipeline _pipeline;
-    private CaptureScope[] _routingScopes = [];
+    private readonly ScopeRouter _router = new();
     private readonly HandlerRegistry _registry = new();
     private long _generation;
     private readonly IPlatformKeyHandler _platformHandler;
@@ -25,10 +25,16 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
     private bool _isDisposed;
     private Task _shutdown = Task.CompletedTask;
     private readonly TaskCompletionSource _disposeCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly HashSet<Task> _retiringWorkers = [];
+    private readonly CaptureDiagnostics _diagnostics;
+    private readonly InputInterruptionCoordinator _interruptions;
+    private readonly AsyncHandlerCoordinator _workers = new();
 
     /// <inheritdoc/>
-    public event EventHandler<KeyboardDiagnosticEventArgs>? DiagnosticEvent;
+    public event EventHandler<KeyboardDiagnosticEventArgs>? DiagnosticEvent
+    {
+        add => _diagnostics.DiagnosticEvent += value;
+        remove => _diagnostics.DiagnosticEvent -= value;
+    }
 
     /// <summary>Gets service attachment status separately from declared native capabilities.</summary>
     public KeyboardCaptureState CaptureState
@@ -149,11 +155,13 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         _platformHandler = platformHandler ?? throw new ArgumentNullException(nameof(platformHandler));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _options = options?.Snapshot() ?? throw new ArgumentNullException(nameof(options));
+        _diagnostics = new CaptureDiagnostics(_options, _logger, this);
+        _interruptions = new InputInterruptionCoordinator(_logger);
         _pipeline = new KeyboardEventPipeline(_options, _logger, TryEnqueue, ReportIgnoredEvent);
         _platformViews = new PlatformViewRegistry(_logger);
         _platformHandler.ConfigureHandler(HandleKeyPress);
         if (_options.EnableDiagnostics)
-            _platformHandler.ConfigureDiagnostics(ReportDiagnostic);
+            _platformHandler.ConfigureDiagnostics(_diagnostics.Report);
     }
 
     /// <inheritdoc/>
@@ -214,7 +222,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
             generation = _generation;
             currentHandlers = _options.EnableDiagnostics || metricsEnabled
                 ? _registry.Snapshot : _registry.Select(key.Device?.Id);
-            routingScopes = _routingScopes;
+            routingScopes = _router.Snapshot;
             key.InputLifetime = _platformViews.Lifetime(key.WindowId);
             if (key.InputLifetime.IsCancellationRequested) return;
         }
@@ -225,7 +233,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
                 KeyboardMetricsRecorder.RecordEventIgnored();
             if (_options.EnableDiagnostics)
             {
-                ReportDiagnostic(KeyboardDiagnosticEventArgs.FromKeyEvent(
+                _diagnostics.Report(KeyboardDiagnosticEventArgs.FromKeyEvent(
                     key,
                     KeyboardDiagnosticStage.Ignored,
                     "Capture is suspended."));
@@ -261,7 +269,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         }
 
         if (_options.EnableDiagnostics)
-            ReportDiagnostic(KeyboardDiagnosticEventArgs.FromKeyEvent(key));
+            _diagnostics.Report(KeyboardDiagnosticEventArgs.FromKeyEvent(key));
 
         if (metricsEnabled)
             KeyboardMetricsRecorder.RecordEventDispatched();
@@ -307,19 +315,53 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
 
             var registration = _registry.GetOrAdd(handler, priority, scope, deviceFilter, out var added);
             if (!added) return new HandlerRegistrationToken(this, registration.Id);
-            if (handler is IAsyncKeyHandler asyncHandler)
-                registration.Queue = new AsyncKeyboardQueue(_options.AsyncQueueCapacity,
-                    (snapshot, token) => ExecuteIfActive(registration, asyncHandler, snapshot, token),
-                    exception => _logger.LogError(exception, "Asynchronous queue failed"));
+            ConfigureQueue(registration);
             return new HandlerRegistrationToken(this, registration.Id);
         }
+    }
+
+    private void ConfigureQueue(HandlerRegistration registration)
+    {
+        if (registration.Handler is IAsyncKeyHandler asyncHandler)
+            registration.Queue = new AsyncKeyboardQueue(_options.AsyncQueueCapacity,
+                (snapshot, token) => ExecuteIfActive(registration, asyncHandler, snapshot, token),
+                exception => _logger.LogError(exception, "Asynchronous queue failed"));
+    }
+
+    internal IDisposable RegisterBatch(CaptureScope scope, KeyboardRegistrationBatch batch)
+    {
+        lock (_lockObject)
+        {
+            ThrowIfDisposed();
+            var added = new List<HandlerRegistration>(batch.Items.Count);
+            foreach (var item in batch.Items)
+            {
+                var entry = _registry.GetOrAdd(item.Handler, item.Priority, scope, item.Filter, out var created, publish: false);
+                if (!created) continue;
+                ConfigureQueue(entry);
+                added.Add(entry);
+            }
+            if (added.Count > 0) _registry.Publish();
+            return new BatchRegistrationToken(this, added.ToArray());
+        }
+    }
+
+    internal void RemoveBatch(HandlerRegistration[] registrations)
+    {
+        HandlerRegistration[] active;
+        lock (_lockObject)
+        {
+            active = Array.FindAll(registrations, static entry => entry.Active);
+            TrackRemoval(active);
+        }
+        foreach (var registration in active) Retire(registration);
     }
 
     private void ReportIgnoredEvent(KeyEventArgs key, string reason)
     {
         if (_options.EnableDiagnostics)
         {
-            ReportDiagnostic(KeyboardDiagnosticEventArgs.FromKeyEvent(
+            _diagnostics.Report(KeyboardDiagnosticEventArgs.FromKeyEvent(
                 key,
                 KeyboardDiagnosticStage.Ignored,
                 reason));
@@ -506,7 +548,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
             Interlocked.Increment(ref _generation);
             registrations = _registry.Snapshot;
         }
-        foreach (var registration in registrations) ResetRegistration(registration);
+        foreach (var registration in registrations) _interruptions.Reset(registration, InputResetReason.Suspension);
         return new SuspensionToken(this, suspensionId);
     }
 
@@ -558,16 +600,6 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         if (removed is not null) Retire(removed);
     }
 
-    private void ResetRegistration(HandlerRegistration registration)
-    {
-        registration.Queue?.Reset();
-        if (registration.Handler is IResettableKeyHandler resettable)
-        {
-            try { resettable.ResetInput(); }
-            catch (Exception exception) { _logger.LogError(exception, "Input reset failed"); }
-        }
-    }
-
     // Called under the registry lock. Publish worker ownership before cancellation can run user code.
     private void TrackRemoval(HandlerRegistration[] removed)
     {
@@ -575,20 +607,15 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         foreach (var registration in removed)
         {
             registration.Active = false;
-            if (registration.Queue is { } queue) _retiringWorkers.Add(queue.Completion);
+            if (registration.Queue is { } queue) _workers.Track(queue);
         }
         _registry.RemoveInactive();
     }
 
     private void Retire(HandlerRegistration registration)
     {
-        ResetRegistration(registration);
-        if (registration.Queue is not { } queue) return;
-        queue.Stop();
-        _ = queue.Completion.ContinueWith(completed =>
-        {
-            lock (_lockObject) _retiringWorkers.Remove(completed);
-        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        _interruptions.Reset(registration, InputResetReason.Removal);
+        if (registration.Queue is { } queue) _workers.Stop(queue);
     }
 
     internal CancellationToken InputLifetime(long id)
@@ -601,16 +628,29 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         lock (_lockObject)
         {
             ThrowIfDisposed();
-            if (child.Mode is CaptureScopeMode.Exclusive or CaptureScopeMode.Bubble)
-                _routingScopes = [.. _routingScopes, child];
+            _router.Add(child);
         }
+    }
+
+    internal void RefreshRoutes()
+    {
+        Func<KeyEventArgs, bool>? changed;
+        HandlerRegistration[] registrations;
+        lock (_lockObject)
+        {
+            changed = _router.Refresh();
+            if (changed is null || _options.ScopeInterruption == ScopeInterruptionPolicy.Preserve) return;
+            registrations = _registry.Snapshot;
+        }
+        foreach (var registration in registrations)
+            _interruptions.Reset(registration, InputResetReason.RouteChanged, changed);
     }
 
     internal void ResetScope(CaptureScope scope)
     {
         HandlerRegistration[] registrations;
         lock (_lockObject) registrations = _registry.Snapshot.Where(item => item.Scope?.IsWithin(scope) == true).ToArray();
-        foreach (var registration in registrations) ResetRegistration(registration);
+        foreach (var registration in registrations) _interruptions.Reset(registration, InputResetReason.ScopeDisabled);
     }
 
     internal void RemoveScope(CaptureScope scope)
@@ -618,11 +658,11 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         HandlerRegistration[] registrations;
         lock (_lockObject)
         {
-            if (scope.Mode is CaptureScopeMode.Exclusive or CaptureScopeMode.Bubble)
-                _routingScopes = Array.FindAll(_routingScopes, candidate => candidate != scope);
+            _router.Remove(scope);
             registrations = _registry.Snapshot.Where(item => ReferenceEquals(item.Scope, scope)).ToArray();
             TrackRemoval(registrations);
         }
+        RefreshRoutes();
         foreach (var registration in registrations) Retire(registration);
     }
 
@@ -632,44 +672,6 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         {
             if (_isDisposed) return;
             _activeSuspensions.Remove(suspensionId);
-        }
-    }
-
-    private void ReportDiagnostic(KeyboardDiagnosticEventArgs diagnostic)
-    {
-        if (!_options.EnableDiagnostics)
-            return;
-
-        if (!_options.IncludeSensitiveDiagnosticData)
-            diagnostic = new KeyboardDiagnosticEventArgs(diagnostic.Stage, diagnostic.Platform, null,
-                nativeAction: diagnostic.NativeAction, repeatCount: diagnostic.RepeatCount,
-                reason: diagnostic.Reason, timestamp: diagnostic.Timestamp);
-
-        _logger.LogInformation(
-            "Keyboard event {Stage}: Platform={Platform}, Key={NormalizedKey}, NativeKeyCode={NativeKeyCode}, ScanCode={ScanCode}, Action={Action}, Flags={Flags}, Repeat={RepeatCount}, DeviceId={DeviceId}, Reason={Reason}",
-            diagnostic.Stage,
-            diagnostic.Platform,
-            diagnostic.NormalizedKey,
-            diagnostic.NativeKeyCode,
-            diagnostic.NativeScanCode,
-            diagnostic.NativeAction,
-            diagnostic.NativeFlags,
-            diagnostic.RepeatCount,
-            diagnostic.Device?.Id,
-            diagnostic.Reason);
-
-        try
-        {
-            if (DiagnosticEvent is { } handlers)
-                foreach (EventHandler<KeyboardDiagnosticEventArgs> handler in handlers.GetInvocationList())
-                {
-                    try { handler(this, diagnostic); }
-                    catch (Exception exception) { _logger.LogError(exception, "A diagnostic subscriber failed"); }
-                }
-        }
-        catch (Exception exception)
-        {
-            _logger.LogError(exception, "A keyboard diagnostic subscriber failed");
         }
     }
 
@@ -699,7 +701,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
             if (_isDisposed)
                 return;
             _isDisposed = true;
-            _routingScopes = [];
+            _router.Clear();
             shouldDispose = disposing;
             registrations = _registry.Snapshot;
             Interlocked.Increment(ref _generation);
@@ -712,7 +714,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
             return;
 
         foreach (var registration in registrations) Retire(registration);
-        lock (_lockObject) _shutdown = Task.WhenAll(_retiringWorkers);
+        lock (_lockObject) _shutdown = _workers.DrainAsync();
 
         try
         {

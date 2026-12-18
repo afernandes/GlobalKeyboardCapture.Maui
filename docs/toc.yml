@@ -4,6 +4,8 @@
   href: getting-started.md
 - name: Captura por tela, comandos e protocolos
   href: capture-workflows.md
+- name: Atalhos e calibração (2.3.0)
+  href: capture-23.md
 - name: Novidades da versão 2.2.0
   href: capture-preview.md
 - name: Avaliação do núcleo

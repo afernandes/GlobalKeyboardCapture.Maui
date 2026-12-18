@@ -29,6 +29,8 @@ public sealed class BarcodeReader
         IKeyboardDeviceService? devices, IKeyboardCaptureScope? scope, KeyboardDeviceFilter? filter)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
+        if (scope is CaptureScope builtIn && !ReferenceEquals(builtIn.Owner, service))
+            throw new ArgumentException("The scope belongs to another capture service.", nameof(scope));
         _profiles = profiles;
         _devices = devices;
         _scope = scope;
