@@ -3,9 +3,9 @@ using GlobalKeyboardCapture.Maui.Core.Models;
 
 namespace GlobalKeyboardCapture.Maui.Core.Services;
 
-internal readonly record struct ScopeRoute(CaptureScope? Exclusive, CaptureScope? Bubble)
+internal readonly record struct KeyboardRoutingPlan(CaptureScope? Exclusive, CaptureScope? Bubble)
 {
-    internal static ScopeRoute Select(CaptureScope[] scopes, KeyEventArgs key, bool frozen = false)
+    internal static KeyboardRoutingPlan Select(CaptureScope[] scopes, KeyEventArgs key, bool frozen = false)
     {
         CaptureScope? exclusive = null;
         CaptureScope? bubble = null;
@@ -29,7 +29,18 @@ internal readonly record struct ScopeRoute(CaptureScope? Exclusive, CaptureScope
                 break;
             }
         }
-        return new ScopeRoute(exclusive, bubble);
+        return new KeyboardRoutingPlan(exclusive, bubble);
+    }
+
+    internal int Level(CaptureScope? candidate)
+    {
+        var depth = 0;
+        for (var level = Bubble; ; level = level.Parent)
+        {
+            if (Allows(candidate, level)) return depth;
+            if (level is null || level == Exclusive) return -1;
+            depth++;
+        }
     }
 
     internal bool Allows(CaptureScope? candidate, CaptureScope? level)

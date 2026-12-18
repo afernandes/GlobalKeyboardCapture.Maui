@@ -32,7 +32,7 @@ public sealed class KeyboardHandlerFactory
     /// <summary>Creates an independent set of page hotkeys.</summary>
     public HotkeyHandler CreateHotkeyHandler() => new() { Execution = CreateExecution() };
     /// <summary>Creates sequences whose timers must be canceled or disposed when the owner leaves.</summary>
-    public KeySequenceHandler CreateSequenceHandler() => new(_settings.SequenceOverlapPolicy) { Execution = CreateExecution() };
+    public KeySequenceHandler CreateSequenceHandler() => new(_settings.SequenceOverlapPolicy) { Execution = CreateExecution(), Isolation = _settings.SequenceIsolation };
 
     private KeyboardActionDispatcher CreateExecution()
     {

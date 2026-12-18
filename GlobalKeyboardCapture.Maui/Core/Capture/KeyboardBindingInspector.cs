@@ -6,65 +6,81 @@ namespace GlobalKeyboardCapture.Maui.Core.Services;
 
 internal static class KeyboardBindingInspector
 {
-    internal static IEnumerable<KeyboardBindingCandidate> Candidates(HandlerRegistration[] entries,
-        bool sequences, KeyEventArgs? origin = null, ScopeRoute route = default)
-    {
-        foreach (var entry in entries)
-        {
-            if (!entry.Active || entry.Scope is { IsEnabled: false } ||
-                !KeyboardFilterIntersection.TryResolve(entry, out var filter)) continue;
-            if (origin is not null && (!filter.Matches(origin) || !Reachable(route, entry.Scope))) continue;
-            if (entry.Handler is IKeyBindingProvider provider)
-                foreach (var binding in provider.RegisteredBindings)
-                    yield return new(binding, filter, entry.Scope?.Name, entry.Priority, null);
-            if (sequences && entry.Handler is KeySequenceHandler handler)
-                foreach (var (first, name) in handler.Prefixes())
-                    yield return new(new KeyBinding(first), filter, entry.Scope?.Name, entry.Priority, name);
-        }
-    }
-
-    private static bool Reachable(ScopeRoute route, CaptureScope? scope)
-    {
-        for (var level = route.Bubble; ; level = level.Parent)
-        {
-            if (route.Allows(scope, level)) return true;
-            if (level is null || level == route.Exclusive) return false;
-        }
-    }
-
     internal static IReadOnlyList<KeyboardBindingConflict> Inspect(HandlerRegistration[] entries,
-        bool contextual = false, bool stopOnHandled = false, KeyEventArgs? origin = null, ScopeRoute route = default)
+        bool contextual = false, bool stopOnHandled = false, KeyEventArgs? origin = null, KeyboardRoutingPlan route = default)
     {
         var result = new List<KeyboardBindingConflict>();
-        var groups = new Dictionary<KeyGesture, List<KeyboardBindingCandidate>>();
-        foreach (var second in Candidates(entries, contextual, origin, route))
+        foreach (var group in KeyboardBindingIndex.Get(entries).Groups.Values)
         {
-            if (!groups.TryGetValue(second.Binding.Gesture, out var group))
-                groups[second.Binding.Gesture] = group = [];
-            foreach (var first in group)
+            if (group.Count < 2) continue;
+            bool Eligible(HandlerRegistration entry, KeyboardBindingCandidate item) =>
+                entry.Active && entry.Scope is not { IsEnabled: false } && (contextual || item.Sequence is null) &&
+                (origin is null || (item.Filter.Matches(origin) && route.Level(entry.Scope) >= 0));
+            for (var j = 1; j < group.Count; j++)
             {
-                if (!first.Binding.Overlaps(second.Binding)) continue;
-                var compatible = KeyboardFilterIntersection.TryMerge(first.Filter, second.Filter, out _);
-                if (contextual && !compatible) continue;
-                var kind = !compatible ? KeyboardConflictKind.Disjoint
-                    : first.Sequence is not null || second.Sequence is not null ? KeyboardConflictKind.SequencePrefix
-                    : origin is null && first.Scope != second.Scope ? KeyboardConflictKind.ContextDependent
-                    : first.Priority != second.Priority && stopOnHandled ? KeyboardConflictKind.Shadowed
-                    : first.Binding == second.Binding && first.Filter == second.Filter ? KeyboardConflictKind.Exact
-                    : KeyboardConflictKind.PartialOverlap;
-                result.Add(new KeyboardBindingConflict
+                var (right, b) = group[j];
+                if (!Eligible(right, b)) continue;
+                for (var i = 0; i < j; i++)
                 {
-                    First = first.Binding,
-                    Second = second.Binding,
-                    FirstScope = first.Scope,
-                    SecondScope = second.Scope,
-                    FirstPriority = first.Priority,
-                    SecondPriority = second.Priority,
-                    Kind = kind
-                });
+                    var (left, a) = group[i];
+                    if (!Eligible(left, a) || !a.Binding.Overlaps(b.Binding)) continue;
+                    var compatible = KeyboardFilterIntersection.TryMerge(a.Filter, b.Filter, out _);
+                    if (contextual && !compatible) continue;
+                    var l = route.Level(left.Scope);
+                    var r = route.Level(right.Scope);
+                    var (first, second) = l > r ? (b, a) : (a, b);
+                    var kind = !compatible ? KeyboardConflictKind.Disjoint
+                        : first.Sequence is not null || second.Sequence is not null ? KeyboardConflictKind.SequencePrefix
+                        : l != r || (origin is null && left.Scope != right.Scope) ? KeyboardConflictKind.ContextDependent
+                        : first.Priority != second.Priority && stopOnHandled ? KeyboardConflictKind.Shadowed
+                        : first.Binding == second.Binding && HandlerRegistry.Equivalent(first.Filter, second.Filter)
+                            ? KeyboardConflictKind.Exact : KeyboardConflictKind.PartialOverlap;
+                    result.Add(new KeyboardBindingConflict
+                    {
+                        First = first.Binding,
+                        Second = second.Binding,
+                        FirstScope = first.Scope,
+                        SecondScope = second.Scope,
+                        FirstPriority = first.Priority,
+                        SecondPriority = second.Priority,
+                        Kind = kind
+                    });
+                }
             }
-            group.Add(second);
         }
         return result;
+    }
+
+    internal static IReadOnlyList<KeyboardRouteDecision> Explain(HandlerRegistration[] entries, KeyboardRoutingPlan route,
+        KeyBinding binding, KeyEventArgs origin, KeyboardRouteReason? excluded)
+    {
+        var result = new List<KeyboardRouteDecision>();
+        foreach (var entry in entries)
+        {
+            var level = route.Level(entry.Scope);
+            KeyboardRouteReason Reason()
+            {
+                if (excluded.HasValue) return excluded.Value;
+                if (!entry.Active || entry.Scope is { IsEnabled: false }) return KeyboardRouteReason.Inactive;
+                if (!KeyboardFilterIntersection.TryResolve(entry, out var filter) || !filter.Matches(origin))
+                    return KeyboardRouteReason.SourceMismatch;
+                if (level < 0) return KeyboardRouteReason.OutsideRoute;
+                var bound = entry.Handler switch
+                {
+                    HotkeyHandler h => h.RegisteredBindings.Any(item => item.Overlaps(binding)),
+                    KeySequenceHandler s => s.Prefixes().Any(item => item.First == binding.Gesture),
+                    _ => (bool?)null
+                };
+                return bound switch
+                {
+                    true => KeyboardRouteReason.Conditional,
+                    false => KeyboardRouteReason.Unbound,
+                    null => KeyboardRouteReason.UnknownHandler
+                };
+            }
+            result.Add(new(entry.Id, entry.Scope?.Name, entry.Priority, level, Reason()));
+        }
+        return result.OrderBy(item => item.Reason is KeyboardRouteReason.Conditional or KeyboardRouteReason.UnknownHandler
+            ? item.Level : int.MaxValue).ToArray();
     }
 }

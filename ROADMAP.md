@@ -1,5 +1,23 @@
 # GlobalKeyboardCapture.Maui — plano de evolução
 
+## Versão 2.5.0 em desenvolvimento
+
+O [guia da versão](docs/capture-25.md) detalha os padrões e as opções de migração.
+
+| Itens | Entrega | Evidência no repositório |
+| --- | --- | --- |
+| 1–2 | Reprocessamento da extensão de delimitador e consumo por evento | Capture250RegressionTests |
+| 3–4 | Cancelamento por origem e continuidade em mudanças de nome | Capture250RegressionTests |
+| 5–7 | Temporização compartilhada, conflitos por rota e progresso sem notificações fora de ordem | ScannerTimingPolicy, KeyboardBindingInspector, BarcodeHandler |
+| 8–10 | Coordenação de registros, sessões compartilhadas e fases do scanner | RegistrationCoordinator, InputSessionRegistry, ScannerPhase |
+| 11–13 | Plano de roteamento, índice versionado e reutilização de temporizadores | KeyboardRoutingPlan, KeyboardBindingIndex, PendingBoundary |
+| 14–16 | Transformações, validação de GTIN e política de repetição | Capture250ContractTests |
+| 17–19 | Validação independente, política de conexão e isolamento de sequências | ScannerValidationResult, KeyboardConnectionPolicy, SequenceIsolationMode |
+| 20–22 | Explicação de rotas, JSON de atalhos e saúde por motivo | IKeyboardRouting, KeyboardShortcutJson, IKeyboardHealthDetails |
+| 23 | Exemplo MVVM com editor, calibração e painel de saúde | WindowsRuntimeIntegration |
+| 24 | Regressões, fragmentação exaustiva e medições | Capture250RegressionTests, Capture250ContractTests, Capture250Benchmarks |
+| 25 | Guia, exemplos compilados e comparação com o pacote 2.4.0 | ScenarioExamples, ApiCompatibility.props |
+
 ## Versão 2.4.0 publicada
 
 O [guia de migração](docs/capture-24.md) mostra as políticas e os limites. A numeração abaixo acompanha os vinte itens da revisão.

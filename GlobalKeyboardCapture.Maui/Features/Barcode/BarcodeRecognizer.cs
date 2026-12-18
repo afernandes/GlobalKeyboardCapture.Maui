@@ -25,7 +25,42 @@ internal sealed class BarcodeRecognizer(TimeProvider clock, BarcodeSessionRegist
         for (var index = 0; index < Math.Max(1, count); index++)
         {
             char? character = count == 0 ? null : key.Text is null ? fallback : key.Text[index];
-            arbitration.BeforeInput(frame, character, timestamp, ref batch);
+            Feed(frame, key, character, timestamp, index == 0, observeRejections, ref rejected, ref batch);
+        }
+        if (observeProgress) batch.Progress = frame.Progress();
+        return batch;
+    }
+
+    internal void Expire(PendingBoundary pending, bool observeRejections, ref ScanBatch batch)
+    {
+        ScannerProfileArbitrator.Flush(pending.Frame, ref batch);
+        if (pending.Lookahead is not { Count: > 0 } replay) return;
+        var origin = pending.Frame.Origin;
+        var key = new KeyEventArgs { Device = pending.Frame.States[0].OriginDevice, Platform = origin.Platform, WindowId = origin.Window };
+        List<ScanRejection>? rejected = null;
+        foreach (var (value, time) in replay)
+            Feed(pending.Frame, key, value, time, false, observeRejections, ref rejected, ref batch);
+    }
+
+    private void Feed(ScannerFrame frame, KeyEventArgs key, char? input, long time, bool allowLogical,
+        bool observeRejections, ref List<ScanRejection>? rejected, ref ScanBatch batch)
+    {
+        // Only mismatches allocate a stack. Each fallback commits a boundary before replaying its suffix.
+        Stack<(char? Value, long Time, bool Logical, bool Replay)>? stack = null;
+        var step = (Value: input, Time: time, Logical: allowLogical, Replay: false);
+        do
+        {
+            var character = step.Value;
+            var timestamp = step.Time;
+            var consumed = batch.Accepted;
+            if (arbitration.BeforeInput(frame, character, timestamp, ref batch)?.Lookahead is { Count: > 0 } replay)
+            {
+                stack ??= new();
+                stack.Push(step);
+                for (var i = replay.Count - 1; i >= 0; i--)
+                    stack.Push((replay[i].Value, replay[i].Time, false, true));
+                continue;
+            }
             BarcodeScanResult? completed = null;
             var length = -1;
             var fixedFrame = false;
@@ -35,8 +70,8 @@ internal sealed class BarcodeRecognizer(TimeProvider clock, BarcodeSessionRegist
                 if (frame.Pending is not null && !state.Extending) continue;
                 if (state.ResetIfExpired(clock, timestamp) && observeRejections)
                     batch.Add(new ScanRejection(profile.Name, ScanRejectionReason.Timeout, key.WindowId));
-                var logical = profile.EndDelimiter is null && profile.TerminatorKeys.Contains(key.Key);
-                if (logical && index > 0) continue;
+                var logical = !step.Replay && profile.EndDelimiter is null && profile.TerminatorKeys.Contains(key.Key);
+                if (logical && !step.Logical) continue;
                 if (!logical && !state.Feed(character, key.Device, timestamp)) continue;
                 if ((completed is null || arbitration.Independent) && (state.Buffer.Length > 0 || state.IsOverflowed))
                 {
@@ -46,15 +81,15 @@ internal sealed class BarcodeRecognizer(TimeProvider clock, BarcodeSessionRegist
                     if (scan is not null)
                     {
                         completed = scan;
-                        if (arbitration.Independent) batch.Add(scan);
+                        if (arbitration.Independent) frame.Emit(scan, timestamp, ref batch);
                     }
                 }
                 state.Reset();
             }
             arbitration.Decide(frame, completed, rejected, length, fixedFrame, timestamp, singleOutcome, ref batch);
             rejected?.Clear();
+            if (step.Replay) batch.RestoreConsumption(consumed);
         }
-        if (observeProgress) batch.Progress = frame.Progress();
-        return batch;
+        while (stack is not null && stack.TryPop(out step));
     }
 }

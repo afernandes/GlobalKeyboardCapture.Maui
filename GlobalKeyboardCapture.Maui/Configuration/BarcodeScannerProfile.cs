@@ -20,11 +20,20 @@ public sealed class BarcodeScannerProfile
     /// <summary>Gets the profile name reported with completed scans.</summary>
     public string Name { get; }
 
+    /// <summary>Optional format validation after transformations.</summary>
+    public BarcodeValidation Validation { get; set; }
+    /// <summary>Ordered transformations. Instances must be immutable and safe to share.</summary>
+    public IList<IBarcodeTransformation> Transformations { get; private set; } = [];
+    /// <summary>Fast synchronous predicates run on the decoded value. Do not block or reenter.</summary>
+    public IList<Func<string, bool>> Validators { get; private set; } = [];
+
     internal BarcodeScannerProfile Copy()
     {
         var copy = (BarcodeScannerProfile)MemberwiseClone();
         copy.TerminatorKeys = new HashSet<KeyboardKey>(TerminatorKeys);
         copy.TerminatorCharacters = new HashSet<char>(TerminatorCharacters);
+        copy.Transformations = Transformations.ToList();
+        copy.Validators = Validators.ToList();
         return copy;
     }
 

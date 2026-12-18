@@ -9,6 +9,30 @@ namespace GlobalKeyboardCapture.Maui.Docs;
 
 internal static class ScenarioExamples
 {
+    #region scanner25
+    public static void ConfigureScanner(KeyHandlerOptions options)
+    {
+        var profile = new BarcodeScannerProfile("checkout")
+        {
+            MinLength = 8,
+            MaxLength = 32,
+            Validation = BarcodeValidation.Gtin
+        };
+        profile.Transformations.Add(new RemovePrefixTransformation("]E0"));
+        options.BarcodeProfiles.Add(profile);
+        options.DuplicateScanPolicy = DuplicateScanPolicy.Report;
+        options.DuplicateScanWindow = TimeSpan.FromMilliseconds(300);
+    }
+    #endregion
+
+    #region shortcuts25
+    public static ShortcutProfileResult Restore(IKeyboardShortcutProfiles profiles, string json)
+        => profiles.TryActivateJson(json);
+
+    public static string Save(IKeyboardShortcutProfiles profiles)
+        => KeyboardShortcutJson.Serialize(profiles.ExportProfile("checkout", "Checkout"));
+    #endregion
+
     #region profiles24
     public static ShortcutProfileResult ActivateCheckout(IKeyboardShortcutProfiles profiles)
     {

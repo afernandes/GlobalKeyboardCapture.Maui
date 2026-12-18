@@ -9,7 +9,21 @@ namespace GlobalKeyboardCapture.Maui.Sample;
 
 public sealed class CaptureSetupViewModel : BindableObject
 {
-    private const string ClearId = "diagnostics.clear";
+    public ProfileExchangeViewModel Exchange { get; }
+    public string[] Commands { get; }
+    public string CommandId
+    {
+        get;
+        set
+        {
+            if (Busy || string.IsNullOrEmpty(value) || field == value) return;
+            field = value;
+            _candidate = null;
+            OnPropertyChanged();
+            Status = "Capture a new combination for this command.";
+            Refresh();
+        }
+    } = "diagnostics.clear";
     private readonly IKeyboardShortcutService _shortcuts;
     private readonly IKeyboardShortcutProfiles _profiles;
     private readonly IKeyboardBindingCatalog _catalog;
@@ -27,6 +41,14 @@ public sealed class CaptureSetupViewModel : BindableObject
         IKeyboardBindingCatalog catalog, KeyGestureReader reader, ScannerCalibrationService calibration)
     {
         _shortcuts = shortcuts;
+        Commands = shortcuts.Export().Keys.Order(StringComparer.Ordinal).ToArray();
+        Exchange = new(profiles, () => Selected, profile =>
+        {
+            _saved[Selected] = profile;
+            _candidate = null;
+            Status = "Profile updated.";
+            Refresh();
+        });
         _profiles = profiles;
         _catalog = catalog;
         _reader = reader;
@@ -68,7 +90,7 @@ public sealed class CaptureSetupViewModel : BindableObject
     public bool Ready => !Busy;
     public bool CanApply => _candidate.HasValue && Ready;
     public bool CanValidate => _trial is not null && Ready;
-    public string Current => _shortcuts.TryGetGesture(ClearId, out var gesture) ? gesture.ToString() : "Unassigned";
+    public string Current => _shortcuts.TryGetGesture(CommandId, out var gesture) ? gesture.ToString() : "Unassigned";
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
     public double Fraction { get => _progress; private set { _progress = value; OnPropertyChanged(); } }
     public string Summary { get; private set; } = "Collect three codes, then validate with three fresh samples.";
@@ -94,6 +116,7 @@ public sealed class CaptureSetupViewModel : BindableObject
     private void Activate()
     {
         _candidate = null;
+        Exchange.Clear();
         var profile = _saved.GetValueOrDefault(Selected) ??
             new KeyboardShortcutProfile(Selected, Selected, new Dictionary<string, string>());
         var result = _profiles.TryActivate(profile);
@@ -107,7 +130,7 @@ public sealed class CaptureSetupViewModel : BindableObject
     private void Commit()
     {
         if (!CanApply || _candidate is not { } gesture) return;
-        if (InUse(gesture) || !_shortcuts.TryRebind(ClearId, gesture))
+        if (InUse(gesture) || !_shortcuts.TryRebind(CommandId, gesture))
             Status = "Shortcut conflict. Capture another combination.";
         else
         {
@@ -165,7 +188,11 @@ public sealed class CaptureSetupViewModel : BindableObject
             }
             Fraction = 1;
             if (validate && _trial is not null)
-                Status = _trial.AcceptsValidation(result) ? "Validation passed." : "Outside the original suggestion. Recalibrate.";
+            {
+                var validation = _trial.Validate(result);
+                Status = validation.IsValid ? "Validation passed." :
+                    $"Validation failed · {validation.FailureReason} · maximum {validation.ObservedMaximum:F1} ms · expected {validation.ExpectedTimeout:F1} ms";
+            }
             else
             {
                 _trial = result;

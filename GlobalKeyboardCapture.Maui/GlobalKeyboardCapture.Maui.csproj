@@ -28,7 +28,7 @@
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
 		<AllowUnsafeBlocks Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">true</AllowUnsafeBlocks>
 
-        <CurrentVersion>2.4.0</CurrentVersion>
+        <CurrentVersion>2.5.0</CurrentVersion>
 	</PropertyGroup>
 
     <ItemGroup>
@@ -54,7 +54,7 @@
 		<Title>MAUI Global Keyboard Capture</Title>
 		<Description>Application-wide keyboard capture for .NET MAUI with keyboard-wedge barcode scanner and hotkey support.</Description>
 		<Summary>Keyboard capture, hotkeys, and barcode scanner input inside active .NET MAUI application windows.</Summary>
-		<PackageReleaseNotes>2.4 adds scanner arbitration and progress, atomic shortcut profiles, guided calibration, contextual conflict analysis and capture health. See https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.4.0/docs/capture-24.md for migration guidance.</PackageReleaseNotes>
+		<PackageReleaseNotes>2.5 adds GTIN validation, barcode transformations, repeat policies, isolated sequences, JSON shortcut profiles, detailed calibration, routing and health diagnostics. See https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.5.0/docs/capture-25.md for migration guidance.</PackageReleaseNotes>
 
 		<!-- Metadados -->
 		<Copyright>Copyright $([System.DateTime]::Now.ToString(`yyyy`)) © Anderson Fernandes do Nascimento</Copyright>

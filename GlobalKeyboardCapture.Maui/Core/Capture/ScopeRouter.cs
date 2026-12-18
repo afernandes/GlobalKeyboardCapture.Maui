@@ -30,6 +30,6 @@ internal sealed class ScopeRouter
         var current = _routes.Where(scope => scope.IsEnabled).ToArray();
         if (previous.AsSpan().SequenceEqual(current)) return null;
         Snapshot = current;
-        return key => ScopeRoute.Select(previous, key, true) != ScopeRoute.Select(current, key, true);
+        return key => KeyboardRoutingPlan.Select(previous, key, true) != KeyboardRoutingPlan.Select(current, key, true);
     }
 }

@@ -51,6 +51,12 @@ internal static class BarcodeValidator
         if (profile.TrimWhitespace)
             value = value.Trim();
 
+        if (profile.Content?.Process(ref value, profile.MinLength, profile.MaxLength) is { } failure)
+        {
+            Reject(observed, ref rejected, profile.Name, failure, terminator.WindowId);
+            return null;
+        }
+
         if (value.Length < profile.MinLength)
         {
             Reject(observed, ref rejected, profile.Name, ScanRejectionReason.TooShort, terminator.WindowId);
@@ -60,8 +66,8 @@ internal static class BarcodeValidator
         var duration = state.GetDuration(clock);
         if (profile.MaxAverageInterCharacterDelay.HasValue && state.Buffer.Length > 1)
         {
-            var averageTicks = duration.Ticks / (state.Buffer.Length - 1);
-            if (TimeSpan.FromTicks(averageTicks) > profile.MaxAverageInterCharacterDelay.Value)
+            var average = ScannerTimingPolicy.Average(duration, state.Buffer.Length);
+            if (ScannerTimingPolicy.TooSlow(average, profile.MaxAverageInterCharacterDelay))
             {
                 Reject(observed, ref rejected, profile.Name, ScanRejectionReason.TypingTooSlow, terminator.WindowId);
                 return null;
@@ -70,6 +76,7 @@ internal static class BarcodeValidator
 
         return new BarcodeScanResult
         {
+            AppliedTransformations = profile.Content?.Count ?? 0,
             Value = value,
             RawValue = rawValue,
             ProfileName = profile.Name,

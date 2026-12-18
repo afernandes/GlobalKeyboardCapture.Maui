@@ -86,7 +86,7 @@ internal sealed class HandlerRegistry
         return registration;
     }
 
-    private static bool Equivalent(KeyboardDeviceFilter? left, KeyboardDeviceFilter? right) =>
+    internal static bool Equivalent(KeyboardDeviceFilter? left, KeyboardDeviceFilter? right) =>
         ReferenceEquals(left, right)
         || left?.DeviceId == right?.DeviceId && left?.WindowId == right?.WindowId
         && left?.Platform == right?.Platform && left?.IsVirtual == right?.IsVirtual

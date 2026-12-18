@@ -8,9 +8,10 @@ internal sealed class ScannerProfileArbitrator(ScannerMatchPolicy policy, TimePr
 {
     internal bool Independent => policy == ScannerMatchPolicy.Independent;
 
-    internal void BeforeInput(ScannerFrame frame, char? character, long timestamp, ref ScanBatch batch)
+    internal PendingBoundary? BeforeInput(ScannerFrame frame, char? character, long timestamp, ref ScanBatch batch)
     {
-        if (frame.Pending is not { } pending) return;
+        if (frame.Pending is not { } pending) return null;
+        var complete = false;
         var delay = TimeSpan.Zero;
         foreach (var state in frame.States)
         {
@@ -19,6 +20,7 @@ internal sealed class ScannerProfileArbitrator(ScannerMatchPolicy policy, TimePr
                 (state.Profile.EndDelimiter is { } delimiter ? next == delimiter[state.Matched] :
                     state.Profile.TerminatorCharacters.Contains(next)))
             {
+                complete |= state.Profile.EndDelimiter is null || state.Matched + 1 == state.Profile.EndDelimiter.Length;
                 if (state.Profile.InterCharacterTimeout > delay) delay = state.Profile.InterCharacterTimeout;
             }
             else state.Reset();
@@ -26,26 +28,26 @@ internal sealed class ScannerProfileArbitrator(ScannerMatchPolicy policy, TimePr
         if (delay > TimeSpan.Zero)
         {
             // Each additional delimiter character starts a new inter-character deadline.
-            Defer(frame, pending.Outcome, timestamp, delay);
-            return;
+            // A completed delimiter replaces this boundary in Decide. No timer or replay buffer is needed for it.
+            if (!complete) pending.Extend(character!.Value, timestamp, delay, expire);
+            return null;
         }
         Flush(frame, ref batch);
+        return pending;
     }
 
     private void Defer(ScannerFrame frame, ScanOutcome? outcome, long timestamp, TimeSpan delay)
     {
-        var next = new PendingBoundary(frame, outcome, timestamp);
+        var next = new PendingBoundary(frame, outcome, timestamp, clock);
         frame.SetPending(next);
-        if (outcome.HasValue)
-            next.Timer = clock.CreateTimer(_ => expire(next), null,
-                TimeSpan.FromMilliseconds(Math.Min(delay.TotalMilliseconds, int.MaxValue)), Timeout.InfiniteTimeSpan);
+        next.Arm(delay, expire);
     }
 
     internal static void Flush(ScannerFrame frame, ref ScanBatch batch)
     {
         if (frame.Pending?.Outcome is { } outcome)
         {
-            if (outcome.Scan is { } scan) batch.Add(scan);
+            if (outcome.Scan is { } scan) frame.Emit(scan, frame.Pending.Timestamp, ref batch, false);
             else if (outcome.Rejection is { } rejection) batch.Add(rejection);
         }
         foreach (var state in frame.States)
@@ -96,7 +98,7 @@ internal sealed class ScannerProfileArbitrator(ScannerMatchPolicy policy, TimePr
                 }
             }
         }
-        if (scan is not null && !Independent) batch.Add(scan);
+        if (scan is not null && !Independent) frame.Emit(scan, timestamp, ref batch);
         if (!singleOutcome) batch.AddRejections(rejected);
         else if (scan is null && rejected is { Count: > 0 }) batch.Add(rejected[0]);
     }

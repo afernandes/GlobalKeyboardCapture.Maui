@@ -5,6 +5,9 @@ namespace GlobalKeyboardCapture.Maui.Configuration;
 /// <summary>Options for capturing one shortcut.</summary>
 public sealed class GestureCaptureOptions
 {
+    /// <summary>Controls continuity of a selected device. Defaults to following its native ID.</summary>
+    public KeyboardConnectionPolicy ConnectionPolicy { get; init; }
+
     /// <summary>Maximum duration. Defaults to ten seconds.</summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(10);
     /// <summary>Skip events containing only modifier flags.</summary>

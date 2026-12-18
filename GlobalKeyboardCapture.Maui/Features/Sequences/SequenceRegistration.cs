@@ -9,6 +9,7 @@ internal sealed class SequenceRegistration(
     Action action,
     TimeSpan timeout)
 {
+    internal SequenceSession? Session { get; init; }
     public long Id { get; } = id;
     public string Key { get; } = key;
     public KeyGesture[] Sequence { get; } = sequence;

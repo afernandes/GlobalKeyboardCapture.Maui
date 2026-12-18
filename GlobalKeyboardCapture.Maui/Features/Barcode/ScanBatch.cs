@@ -13,11 +13,13 @@ internal struct ScanBatch
     internal int Count { get; private set; }
     internal readonly ScanOutcome this[int index] => index == 0 ? _first : _rest![index - 1];
 
+    internal void RestoreConsumption(bool consumed) => Accepted = consumed;
+
     internal void Reserve() => Accepted = true;
 
-    internal void Add(BarcodeScanResult scan)
+    internal void Add(BarcodeScanResult scan, bool consume = true)
     {
-        Accepted = true;
+        Accepted |= consume;
         Append(new(scan, null));
     }
 

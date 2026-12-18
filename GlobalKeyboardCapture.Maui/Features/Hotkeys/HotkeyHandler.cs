@@ -63,6 +63,8 @@ public sealed class HotkeyHandler : IKeyHandler, IContextualResettableKeyHandler
     private readonly Dictionary<KeyBinding, HotkeyRegistration> _locatedHotkeys = [];
     private readonly object _hotkeysLock = new();
     private long _nextRegistrationId;
+    private long _bindingVersion;
+    internal long BindingVersion => Interlocked.Read(ref _bindingVersion);
 
     /// <summary>
     /// Gets the number of currently registered hotkeys.
@@ -116,11 +118,15 @@ public sealed class HotkeyHandler : IKeyHandler, IContextualResettableKeyHandler
         {
             var registration = new HotkeyRegistration(++_nextRegistrationId, action);
             _locatedHotkeys[binding] = registration;
+            Interlocked.Increment(ref _bindingVersion);
             return new KeyboardRegistrationToken(() =>
             {
                 lock (_hotkeysLock)
                     if (_locatedHotkeys.TryGetValue(binding, out var current) && current.Id == registration.Id)
+                    {
                         _locatedHotkeys.Remove(binding);
+                        Interlocked.Increment(ref _bindingVersion);
+                    }
             });
         }
     }
@@ -142,7 +148,12 @@ public sealed class HotkeyHandler : IKeyHandler, IContextualResettableKeyHandler
     public bool UnregisterHotkey(KeyBinding binding)
     {
         lock (_hotkeysLock)
-            return binding.Location.HasValue ? _locatedHotkeys.Remove(binding) : UnregisterHotkey(binding.Gesture);
+        {
+            if (!binding.Location.HasValue) return UnregisterHotkey(binding.Gesture);
+            if (!_locatedHotkeys.Remove(binding)) return false;
+            Interlocked.Increment(ref _bindingVersion);
+            return true;
+        }
     }
 
     /// <summary>
@@ -206,6 +217,7 @@ public sealed class HotkeyHandler : IKeyHandler, IContextualResettableKeyHandler
             if (_hotkeys.TryGetValue(hotKey, out var previous)) previous.Async?.Reset();
             var registration = new HotkeyRegistration(++_nextRegistrationId, action, enabled, asyncAction);
             _hotkeys[hotKey] = registration;
+            Interlocked.Increment(ref _bindingVersion);
             return new HotkeyRegistrationToken(this, hotKey, registration.Id);
         }
     }
@@ -236,6 +248,7 @@ public sealed class HotkeyHandler : IKeyHandler, IContextualResettableKeyHandler
         lock (_hotkeysLock)
         {
             if (!_hotkeys.Remove(hotKey, out var removed)) return false;
+            Interlocked.Increment(ref _bindingVersion);
             removed.Async?.Reset();
             return true;
         }
@@ -250,6 +263,7 @@ public sealed class HotkeyHandler : IKeyHandler, IContextualResettableKeyHandler
         {
             ResetInput();
             _hotkeys.Clear();
+            Interlocked.Increment(ref _bindingVersion);
             _locatedHotkeys.Clear();
         }
     }

@@ -56,16 +56,41 @@ public sealed class ScannerCalibrationResult
     /// <summary>Observed range of inter-character intervals.</summary>
     public double RangeMilliseconds => MaximumMilliseconds - MinimumMilliseconds;
 
-    /// <summary>Checks an independent calibration against the proposed timing, prefix, terminator and length limits.</summary>
-    public bool AcceptsValidation(ScannerCalibrationResult validation)
+    /// <summary>Process-local connection generation, zero if unavailable.</summary>
+    public long ConnectionId { get; internal init; }
+    internal string? Descriptor { get; init; }
+    internal TimeSpan MaximumAverage { get; init; }
+
+    /// <summary>Checks fresh samples from the same connection using the scanner's timing rules.</summary>
+    public bool AcceptsValidation(ScannerCalibrationResult validation) => Validate(validation).IsValid;
+
+    /// <summary>Compares two independent collections. No payload is retained.</summary>
+    public ScannerValidationResult Validate(ScannerCalibrationResult validation,
+        KeyboardConnectionPolicy policy = KeyboardConnectionPolicy.RequireSameConnection)
     {
         ArgumentNullException.ThrowIfNull(validation);
-        if (Status != GestureCaptureStatus.Success || validation.Status != GestureCaptureStatus.Success) return false;
+        if (!Enum.IsDefined(policy)) throw new ArgumentOutOfRangeException(nameof(policy));
+        var timeout = 0d;
+        var maximum = Math.Max(validation.MaximumMilliseconds, validation._terminatorGap);
+        ScannerValidationResult Result(ScannerValidationFailure reason) =>
+            new(reason, timeout, maximum, validation.MaximumAverage.TotalMilliseconds, validation.SampleCount);
+        if (Status != GestureCaptureStatus.Success || validation.Status != GestureCaptureStatus.Success)
+            return Result(ScannerValidationFailure.InsufficientSamples);
         var profile = CreateSuggestedProfile("Validation");
-        return DeviceId == validation.DeviceId && Terminator == validation.Terminator && _prefix == validation._prefix &&
-            validation.MinimumLength >= profile.MinLength &&
-            Math.Max(validation.MaximumMilliseconds, validation._terminatorGap) < profile.InterCharacterTimeout.TotalMilliseconds &&
-            validation.MaximumMilliseconds <= profile.MaxAverageInterCharacterDelay!.Value.TotalMilliseconds;
+        timeout = profile.InterCharacterTimeout.TotalMilliseconds;
+        if (ReferenceEquals(this, validation)) return Result(ScannerValidationFailure.SameCalibrationSession);
+        var byDescriptor = policy == KeyboardConnectionPolicy.AllowMatchingDescriptor &&
+            !string.IsNullOrWhiteSpace(Descriptor) && StringComparer.OrdinalIgnoreCase.Equals(Descriptor, validation.Descriptor);
+        if (!byDescriptor && DeviceId != validation.DeviceId) return Result(ScannerValidationFailure.DifferentDevice);
+        if (!byDescriptor && policy != KeyboardConnectionPolicy.FollowDeviceId && ConnectionId != validation.ConnectionId)
+            return Result(ScannerValidationFailure.DifferentConnection);
+        if (Terminator != validation.Terminator) return Result(ScannerValidationFailure.DifferentTerminator);
+        if (_prefix != validation._prefix) return Result(ScannerValidationFailure.UnexpectedPrefix);
+        if (validation.MinimumLength < profile.MinLength) return Result(ScannerValidationFailure.LengthOutOfRange);
+        if (ScannerTimingPolicy.Expired(TimeSpan.FromMilliseconds(maximum), profile.InterCharacterTimeout))
+            return Result(ScannerValidationFailure.InterCharacterTimeoutExceeded);
+        return Result(ScannerTimingPolicy.TooSlow(validation.MaximumAverage, profile.MaxAverageInterCharacterDelay)
+            ? ScannerValidationFailure.AverageDelayExceeded : ScannerValidationFailure.None);
     }
 
     /// <summary>Creates a detached proposal with timing margins. Verify with new samples before using it.</summary>

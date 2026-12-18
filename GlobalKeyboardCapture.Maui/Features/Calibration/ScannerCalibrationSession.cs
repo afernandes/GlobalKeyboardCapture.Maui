@@ -29,6 +29,8 @@ internal sealed class ScannerCalibrationSession(ScannerCalibrationOptions option
     private int _sampleStart;
     private bool _skip;
     private long _last;
+    private long _first;
+    private TimeSpan _worstMean;
     private double _terminatorGap;
     private bool _finished;
 
@@ -86,16 +88,18 @@ internal sealed class ScannerCalibrationSession(ScannerCalibrationOptions option
                 return;
             }
             _terminatorGap = Math.Max(_terminatorGap, Stopwatch.GetElapsedTime(_last, timestamp).TotalMilliseconds);
+            var mean = ScannerTimingPolicy.Average(Stopwatch.GetElapsedTime(_first, _last), _length);
+            if (mean > _worstMean) _worstMean = mean;
             _maximum = Math.Max(_maximum, _length - prefix.Length);
             _terminator = key.Key;
             _minimum = Math.Min(_minimum, _length - prefix.Length);
             _length = 0;
             _sampleStart = _intervals.Count;
             _count++;
+            _finished = _count == options.SampleCount;
             Report(null);
-            if (_count == options.SampleCount)
+            if (_finished)
             {
-                _finished = true;
                 _ = Task.Run(Finish);
             }
             return;
@@ -107,6 +111,7 @@ internal sealed class ScannerCalibrationSession(ScannerCalibrationOptions option
             Reject("Invalid prefix, length or text", false);
             return;
         }
+        if (_length == 0) _first = timestamp;
         _length++;
         _last = timestamp;
     }
@@ -141,6 +146,9 @@ internal sealed class ScannerCalibrationSession(ScannerCalibrationOptions option
             _terminator, _intervals.Average(), _intervals[percentile], _intervals[^1], _minimum, options.ExpectedPrefix, _terminatorGap)
         {
             MaximumLength = _maximum,
+            ConnectionId = _device?.ConnectionId ?? 0,
+            Descriptor = _device?.Descriptor,
+            MaximumAverage = _worstMean,
             DiscardedSamples = _discarded,
             MedianMilliseconds = (_intervals[(_intervals.Count - 1) / 2] + _intervals[_intervals.Count / 2]) / 2,
             P99Milliseconds = _intervals[(int)Math.Ceiling(_intervals.Count * 0.99) - 1],
