@@ -60,6 +60,8 @@ Version 2.3.0 targets .NET MAUI 10. For migration from 1.x, review the [breaking
 dotnet add package GlobalKeyboardCapture.Maui --version 2.3.0
 ```
 
+The package requires `Microsoft.Maui.Controls` 10.0.100 or later in the MAUI 10 line. If restore reports NU1605 because the app pins an older version, update its direct reference or central package version. The sample uses 10.0.100.
+
 ## Configure MAUI
 
 Both calls are required: one wires native lifecycle events and the other registers services.
@@ -165,6 +167,36 @@ Calling `RegisterHandler` more than once for the same handler and scope is idemp
 The example retains its handlers while the page can reappear. Dispose caller-owned handlers when their owner is permanently retired. Scope disposal removes registrations, not ownership of the handler itself. Do not share a stateful handler across scopes with independent lifetimes: resetting that instance affects every registration using it.
 
 This page example is mirrored in [CheckoutPage.cs](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.3.0/docs/snippets/CheckoutPage.cs), compiled by the sample for each target. A test checks that the README and compiled source remain identical.
+
+## Let users choose a shortcut
+
+Add a default to the existing `AddKeyboardHandling` callback.
+
+```csharp
+options.Shortcuts.Add("diagnostics.clear", "Ctrl+L");
+```
+
+Bind the identifier on a visible page with `xmlns:keys="clr-namespace:GlobalKeyboardCapture.Maui.Xaml;assembly=GlobalKeyboardCapture.Maui"`.
+
+```xml
+<keys:Keyboard.Bindings>
+    <keys:KeyboardBinding ShortcutId="diagnostics.clear"
+                          Command="{Binding ClearLogCommand}" />
+</keys:Keyboard.Bindings>
+```
+
+Inject `KeyGestureReader` and `IKeyboardShortcutService`. Start capture from an explicit user action and cancel it when the page disappears.
+
+```csharp
+var capture = await reader.CaptureAsync(cancellationToken: cancellationToken);
+if (capture.Gesture is { } gesture && shortcuts.TryRebind("diagnostics.clear", gesture))
+{
+    var settings = shortcuts.Export();
+    // Store settings with the current user's preferences.
+}
+```
+
+Restore preferences with `TryImport`. Invalid or conflicting catalog entries leave the active mappings unchanged. Call `Reset()` to restore defaults. To share a command across windows, explicitly set `RoutingMode="Application"`. The default on Apple uses the application-wide keyboard source.
 
 ## Typed gestures and app-wide hotkeys
 
@@ -359,9 +391,24 @@ void OnEntryUnfocused(object? sender, FocusEventArgs args)
 
 Suspension, scope deactivation and handler removal reset built-in partial scans/sequences and invalidate pending actions. Already-started actions are not forcibly aborted; custom stateful handlers can implement `IResettableKeyHandler`.
 
+## Calibrate a keyboard-wedge scanner
+
+Inject `ScannerCalibrationService` and collect test scans with the same device and terminator. The default session requests ten samples within one minute. Escape cancels the session.
+
+```csharp
+var result = await calibration.CalibrateAsync(cancellationToken: cancellationToken);
+if (result.Status == GestureCaptureStatus.Success)
+{
+    var profile = result.CreateSuggestedProfile("Checkout");
+    // Validate this profile against fresh samples before constructing a new reader.
+}
+```
+
+Calibration measures character intervals and reports aggregate timing. It requires individual key events. Supply `ExpectedPrefix` only for a known prefix. Test other code lengths and manual typing before adopting the suggestion. Changing an exclusive or bubbling route discards affected partial scans and sequences by default. See the [2.3.0 guide](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki/Captura-2-3) for migration options.
+
 ## Diagnostics and device metadata
 
-The [sample](https://github.com/afernandes/GlobalKeyboardCapture.Maui/tree/v2.3.0/GlobalKeyboardCapture.Maui.Sample) lists active bindings and conflicts, tests shortcuts and exports aggregate counters and UI timing. Use synthetic data when revealing input. Ctrl+L clears the diagnostic log.
+The [sample](https://github.com/afernandes/GlobalKeyboardCapture.Maui/tree/v2.3.0/GlobalKeyboardCapture.Maui.Sample) lists active bindings and conflicts, tests shortcuts and exports aggregate counters and UI timing. Use synthetic data when revealing input. Ctrl+L clears the diagnostic log by default. You can remap it, restore the defaults and calibrate a scanner with three test scans.
 
 Enable diagnostics only while investigating input. Configuration is snapshotted when services/adapters are constructed; configure it before building the app. Diagnostics omit key content, native codes, flags and device identity by default.
 
