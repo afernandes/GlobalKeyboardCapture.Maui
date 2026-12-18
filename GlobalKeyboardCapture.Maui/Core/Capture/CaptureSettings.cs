@@ -25,10 +25,16 @@ internal sealed class CaptureSettings
         CaptureKeyUp = options.CaptureKeyUp;
         AllowKeyRepeat = options.AllowKeyRepeat;
         KeyboardLayoutTranslator = options.KeyboardLayoutTranslator;
+        if (!Enum.IsDefined(options.SequenceIsolation)) throw new ArgumentOutOfRangeException(nameof(options.SequenceIsolation));
+        SequenceIsolation = options.SequenceIsolation;
         SequenceOverlapPolicy = options.SequenceOverlapPolicy;
     }
 
     internal ScopeInterruptionPolicy ScopeInterruption { get; }
+    internal bool ExcludesFocus(KeyEventArgs key) =>
+        (FocusPolicy == KeyboardFocusPolicy.IgnoreTextInput && key.FocusKind is KeyboardFocusKind.Text or KeyboardFocusKind.Password)
+        || (FocusPolicy == KeyboardFocusPolicy.IgnorePasswordInput && key.FocusKind == KeyboardFocusKind.Password);
+
     internal KeyboardFocusPolicy FocusPolicy { get; }
     internal FocusInterruptionPolicy FocusInterruption { get; }
     internal int AsyncQueueCapacity { get; }
@@ -39,5 +45,6 @@ internal sealed class CaptureSettings
     internal bool CaptureKeyUp { get; }
     internal bool AllowKeyRepeat { get; }
     internal IKeyboardLayoutTranslator? KeyboardLayoutTranslator { get; }
+    internal SequenceIsolationMode SequenceIsolation { get; }
     internal SequenceOverlapPolicy SequenceOverlapPolicy { get; }
 }

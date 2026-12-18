@@ -5,6 +5,11 @@
 /// </summary>
 public sealed record BarcodeScanResult
 {
+    /// <summary>True when the Report policy identified a repeated value.</summary>
+    public bool IsDuplicate { get; init; }
+    /// <summary>Number of configured transformations successfully applied.</summary>
+    public int AppliedTransformations { get; init; }
+
     /// <summary>Process-local source window, or zero when unavailable.</summary>
     public long WindowId { get; init; }
 

@@ -22,7 +22,11 @@ internal sealed class ScannerState(ProfileSnapshot profile, CancellationToken li
     internal int Matched => _matched;
     internal bool Extending { get; set; }
     private bool _started;
-    public bool Active => _started || Buffer.Length > 0 || IsOverflowed || _matched > 0;
+    internal ScannerPhase Phase => IsOverflowed ? ScannerPhase.Overflow :
+        FixedCompletion || (_matched > 0 && _matched == _timestamps.Length) ? ScannerPhase.Resolving :
+        _matched > 0 ? ScannerPhase.MatchingDelimiter :
+        _started || Buffer.Length > 0 ? ScannerPhase.Receiving : ScannerPhase.Idle;
+    public bool Active => Phase != ScannerPhase.Idle;
     public bool FixedCompletion { get; private set; }
 
     public bool Feed(char? input, KeyboardDeviceInfo? device, long timestamp)
@@ -95,7 +99,7 @@ internal sealed class ScannerState(ProfileSnapshot profile, CancellationToken li
 
     public bool ResetIfExpired(TimeProvider timeProvider, long timestamp)
     {
-        if (!Active || timeProvider.GetElapsedTime(LastTimestamp, timestamp) < Profile.InterCharacterTimeout)
+        if (!Active || !ScannerTimingPolicy.Expired(timeProvider.GetElapsedTime(LastTimestamp, timestamp), Profile.InterCharacterTimeout))
             return false;
         Reset();
         return true;

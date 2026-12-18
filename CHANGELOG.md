@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-18
+
+### Added
+
+- Scanner transformations and validators, GTIN check digits, configurable duplicate handling and detailed calibration results.
+- Per-source sequence sessions, connection policies, route explanations and anonymous rejection and reset counters.
+- Versioned shortcut profile JSON and a two-command editor in the sample.
+
+### Fixed
+
+- Replay speculative input when a longer delimiter fails without consuming the following event.
+- Keep scanner state across display-name changes, serialize reentrant notifications and cancel queued sequence callbacks by origin.
+- Apply the same timing rules in calibration and scanning. Respect scope propagation and equivalent descriptors in conflict analysis.
+
+### Changed
+
+- Share session tracking and routing plans, separate registration ownership and reuse versioned binding indexes and delimiter timers.
+
 ## [2.4.0] - 2026-12-18
 
 ### Added
@@ -156,7 +174,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - Initial Windows and Android keyboard capture, hotkey, and barcode-scanner support.
 
-[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.5.0
 [2.4.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.4.0
 [2.3.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.3.0
 [2.2.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.2.0

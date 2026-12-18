@@ -37,6 +37,7 @@ namespace GlobalKeyboardCapture.Maui.Sample
                     global::GlobalKeyboardCapture.Maui.Core.Models.SequenceOverlapPolicy.PreferLongest;
                 options.FocusPolicy = global::GlobalKeyboardCapture.Maui.Core.Execution.KeyboardFocusPolicy.IgnorePasswordInput;
                 options.Shortcuts.Add("diagnostics.clear", "Ctrl+L");
+                options.Shortcuts.Add("diagnostics.inspect", "Ctrl+I");
                 options.EnableDiagnostics = true;
                 options.IncludeSensitiveDiagnosticData = false;
                 options.CaptureKeyUp = true;

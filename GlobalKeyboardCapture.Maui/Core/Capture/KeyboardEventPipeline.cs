@@ -12,7 +12,7 @@ internal sealed class KeyboardEventPipeline(
     Action<KeyEventArgs, string> reportIgnored)
 {
     internal void Dispatch(HandlerRegistration[] currentHandlers, KeyEventArgs key, long generation,
-        ref long currentGeneration, ScopeRoute route)
+        ref long currentGeneration, KeyboardRoutingPlan route)
     {
         var level = route.Bubble;
         while (true)
@@ -24,7 +24,7 @@ internal sealed class KeyboardEventPipeline(
     }
 
     private void DispatchLevel(HandlerRegistration[] currentHandlers, KeyEventArgs key, long generation,
-        ref long currentGeneration, ScopeRoute route, CaptureScope? level)
+        ref long currentGeneration, KeyboardRoutingPlan route, CaptureScope? level)
     {
         var origin = KeyboardInputOrigin.From(key);
         var metricsEnabled = options.EnableMetrics;

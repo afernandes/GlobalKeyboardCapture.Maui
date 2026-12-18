@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace GlobalKeyboardCapture.Maui.Core.Services;
 
-internal sealed class InputInterruptionCoordinator(ILogger logger)
+internal sealed class InputInterruptionCoordinator(ILogger logger, Action<InputResetReason>? observe = null)
 {
     internal void Exclude(HandlerRegistration[] registrations, KeyEventArgs key)
     {
@@ -18,6 +18,7 @@ internal sealed class InputInterruptionCoordinator(ILogger logger)
     internal void Reset(HandlerRegistration registration, InputResetReason reason,
         Func<KeyEventArgs, bool>? changed = null)
     {
+        observe?.Invoke(reason);
         if (reason is InputResetReason.Suspension or InputResetReason.Removal or InputResetReason.ScopeDisabled)
             registration.Queue?.Reset();
         try

@@ -13,6 +13,10 @@
                               ShortcutId="diagnostics.clear"
                               Priority="20"
                               Command="{Binding ClearLogCommand}" />
+        <keys:KeyboardBinding x:DataType="local:DashboardViewModel"
+                              ShortcutId="diagnostics.inspect"
+                              Priority="20"
+                              Command="{Binding InspectCommand}" />
     </keys:Keyboard.Bindings>
 
     <ScrollView>
@@ -107,19 +111,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <Border Padding="16" StrokeShape="RoundRectangle 12">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="Capture health" FontSize="20" FontAttributes="Bold" />
-                    <Label Text="{Binding Health}" />
-                    <Label Text="Dispatch to UI" FontAttributes="Bold" />
-                    <Label Text="{Binding LatencyLabel}" />
-                    <Label Text="{Binding DevicesLabel}" LineBreakMode="WordWrap" />
-                    <Label Text="{Binding BindingsLabel}" LineBreakMode="WordWrap" />
-                    <Label Text="{Binding ConflictsLabel}" LineBreakMode="WordWrap" />
-                    <Button Text="Inspect active shortcuts" Command="{Binding InspectCommand}" />
-                    <Button Text="Copy anonymous counters as JSON" Command="{Binding ExportCommand}" />
-                </VerticalStackLayout>
-            </Border>
+            <local:CaptureHealthView />
 
             <local:CaptureSetupView x:Name="SetupView" BindingContext="{Binding Setup}" />
 

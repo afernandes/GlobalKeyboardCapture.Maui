@@ -178,6 +178,13 @@ internal static class WindowsRuntimeIntegration
         setup.Selected = "Checkout";
         if (setup.Current != "F9") throw new InvalidOperationException("Profile lost its override.");
         setup.Reset.Execute(null);
+        setup.CommandId = "diagnostics.inspect";
+        setup.Exchange.Export.Execute(null);
+        setup.Exchange.Json = setup.Exchange.Json.Replace("Ctrl+I", "F8").Replace("Ctrl\\u002BI", "F8");
+        setup.Exchange.Import.Execute(null);
+        if (setup.Current != "F8") throw new InvalidOperationException(setup.Exchange.Message);
+        setup.Reset.Execute(null);
+        setup.CommandId = "diagnostics.clear";
         setup.Calibrate.Execute(null);
         if (!setup.Busy) throw new InvalidOperationException(setup.Status);
         Dispatch(service, new KeyEventArgs { WindowId = id, Key = KeyboardKey.Escape });
@@ -218,7 +225,7 @@ internal static class WindowsRuntimeIntegration
     private static void VerifyBindings(Page page, IKeyHandlerService service)
     {
         var bindings = Xaml.Keyboard.GetBindings(page);
-        if (page is not MainPage main || bindings.Count != 1 ||
+        if (page is not MainPage main || bindings.Count != 2 || bindings[1].Command is null ||
             !ReferenceEquals(bindings[0].Command, main.ClearLogCommand))
             throw new InvalidOperationException("The page did not inherit its command binding.");
 

@@ -1,10 +1,42 @@
 ﻿namespace GlobalKeyboardCapture.Maui.Handlers;
 
-// Only allocated for ambiguous protocol boundaries. The owner serializes resolution and expiry.
-internal sealed class PendingBoundary(ScannerFrame frame, ScanOutcome? outcome, long timestamp)
+// Speculation is bounded by the configured delimiter. Retain native timestamps for replay.
+internal sealed class PendingBoundary(ScannerFrame frame, ScanOutcome? outcome, long timestamp, TimeProvider clock)
 {
     internal ScannerFrame Frame { get; } = frame;
     internal ScanOutcome? Outcome { get; } = outcome;
-    internal long Timestamp { get; } = timestamp;
-    internal ITimer? Timer { get; set; }
+    internal long Timestamp { get; private set; } = timestamp;
+    internal ITimer? Timer { get; private set; }
+    internal List<(char Value, long Time)>? Lookahead { get; private set; }
+    private long _armed;
+    private TimeSpan _delay;
+
+    internal void Arm(TimeSpan delay, Action<PendingBoundary> expire)
+    {
+        if (!Outcome.HasValue) return;
+        _armed = clock.GetTimestamp();
+        _delay = delay;
+        var due = Clamp(delay);
+        if (Timer is null)
+            Timer = clock.CreateTimer(_ => expire(this), null, due, Timeout.InfiniteTimeSpan);
+        else Timer.Change(due, Timeout.InfiniteTimeSpan);
+    }
+
+    private static TimeSpan Clamp(TimeSpan value) =>
+        TimeSpan.FromMilliseconds(Math.Clamp(Math.Ceiling(value.TotalMilliseconds), 1, int.MaxValue));
+
+    internal void Extend(char value, long time, TimeSpan delay, Action<PendingBoundary> expire)
+    {
+        (Lookahead ??= []).Add((value, time));
+        Timestamp = time;
+        Arm(delay, expire);
+    }
+
+    internal bool Due()
+    {
+        var remaining = _delay - clock.GetElapsedTime(_armed);
+        if (remaining <= TimeSpan.Zero) return true;
+        Timer?.Change(Clamp(remaining), Timeout.InfiniteTimeSpan);
+        return false;
+    }
 }

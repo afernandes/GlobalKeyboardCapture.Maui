@@ -4,6 +4,13 @@ namespace GlobalKeyboardCapture.Maui.Handlers;
 
 internal sealed class ScannerFrame(ScannerState[] states, KeyboardSourceId origin)
 {
+    internal DuplicateScanHistory? History { get; init; }
+    internal void Emit(BarcodeScanResult scan, long timestamp, ref ScanBatch batch, bool consume = true)
+    {
+        if (History is null) batch.Add(scan, consume);
+        else History.Emit(scan, timestamp, ref batch, consume);
+    }
+
     internal ScannerState[] States { get; } = states;
     internal KeyboardSourceId Origin { get; } = origin;
     internal PendingBoundary? Pending { get; private set; }
@@ -20,10 +27,14 @@ internal sealed class ScannerFrame(ScannerState[] states, KeyboardSourceId origi
         foreach (var state in States) state.Reset();
     }
 
+    internal ScannerPhase Phase => Pending is null ? ScannerPhase.Receiving :
+        Pending.Outcome.HasValue ? ScannerPhase.WaitingExtension : ScannerPhase.OptionalTerminator;
+
     internal ScannerProgress? Progress()
     {
         var count = 0;
-        var waiting = Pending?.Outcome.HasValue == true;
+        if (Phase == ScannerPhase.OptionalTerminator) return null;
+        var waiting = Phase == ScannerPhase.WaitingExtension;
         var active = waiting;
         foreach (var state in States)
         {

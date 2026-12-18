@@ -6,6 +6,15 @@ namespace GlobalKeyboardCapture.Maui.Core.Services;
 internal sealed class CaptureHealth
 {
     private readonly Dictionary<BarcodeHandler, int> _subscriptions = [];
+    private readonly long[] _rejections = new long[Enum.GetValues<ScanRejectionReason>().Length];
+    private readonly long[] _interruptions = new long[Enum.GetValues<InputResetReason>().Length];
+
+    internal void Interrupted(InputResetReason reason) => Interlocked.Increment(ref _interruptions[(int)reason]);
+
+    internal KeyboardHealthDetails Details(KeyboardHealthSnapshot summary, int capacity) => new(summary,
+        Enum.GetValues<ScanRejectionReason>().ToDictionary(reason => reason, reason => Interlocked.Read(ref _rejections[(int)reason])),
+        Enum.GetValues<InputResetReason>().ToDictionary(reason => reason, reason => Interlocked.Read(ref _interruptions[(int)reason])), capacity);
+
     private long _dropped;
     private long _rejected;
     private long _completed;
@@ -28,10 +37,11 @@ internal sealed class CaptureHealth
         else _subscriptions[scanner] = previous + delta;
     }
 
-    private void Observe(bool accepted)
+    private void Observe(ScanRejectionReason? rejection)
     {
-        if (!accepted)
+        if (rejection is { } reason)
         {
+            Interlocked.Increment(ref _rejections[(int)reason]);
             Interlocked.Increment(ref _rejected);
             return;
         }

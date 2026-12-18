@@ -10,7 +10,7 @@
             <Label Text="Preferences are kept for this session. Choose the operator profile to edit." />
             <Picker Title="Profile" ItemsSource="{Binding Names}" SelectedItem="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding Ready}" />
             <Grid ColumnDefinitions="*,Auto">
-                <Label Text="Clear diagnostic stream" VerticalOptions="Center" />
+                <Picker Title="Command" ItemsSource="{Binding Commands}" SelectedItem="{Binding CommandId, Mode=TwoWay}" IsEnabled="{Binding Ready}" />
                 <Border Grid.Column="1" StrokeShape="RoundRectangle 6" Padding="12,6">
                     <Label Text="{Binding Current}" FontAttributes="Bold" />
                 </Border>
@@ -20,6 +20,16 @@
                 <Button Grid.Column="1" Text="Apply" Command="{Binding Apply}" IsEnabled="{Binding CanApply}" />
             </Grid>
             <Button Text="Restore profile defaults" Command="{Binding Reset}" IsEnabled="{Binding Ready}" />
+            <VerticalStackLayout Spacing="8" IsEnabled="{Binding Ready}">
+                <VerticalStackLayout BindingContext="{Binding Exchange}" x:DataType="local:ProfileExchangeViewModel" Spacing="8">
+                    <Editor Text="{Binding Json, Mode=TwoWay}" Placeholder="Paste profile JSON here" HeightRequest="100" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button Text="Export JSON" Command="{Binding Export}" />
+                        <Button Grid.Column="1" Text="Import JSON" Command="{Binding Import}" />
+                    </Grid>
+                    <Label Text="{Binding Message}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
             <BoxView HeightRequest="1" Opacity="0.25" />
             <Label Text="Scanner calibration" FontSize="20" FontAttributes="Bold" />
             <Label Text="{Binding Summary}" />

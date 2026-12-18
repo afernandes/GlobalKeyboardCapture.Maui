@@ -13,6 +13,14 @@ public class KeyHandlerOptions
     /// <summary>Controls partial input across exclusive and bubbling route changes.</summary>
     public Core.Execution.ScopeInterruptionPolicy ScopeInterruption { get; set; }
 
+    /// <summary>Isolation of sequence progress. The default resets on source change.</summary>
+    public Core.Models.SequenceIsolationMode SequenceIsolation { get; set; }
+
+    /// <summary>Optional handling of consecutive repeated values. Defaults to Allow.</summary>
+    public DuplicateScanPolicy DuplicateScanPolicy { get; set; }
+    /// <summary>Exclusive repeat window. Applies per handler, source connection and profile.</summary>
+    public TimeSpan DuplicateScanWindow { get; set; } = TimeSpan.FromMilliseconds(250);
+
     /// <summary>Determines how scanner profiles compete for an input frame.</summary>
     public ScannerMatchPolicy ScannerMatchPolicy { get; set; }
 

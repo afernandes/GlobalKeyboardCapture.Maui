@@ -34,7 +34,8 @@ public sealed class DashboardViewModel : BindableObject
     public System.Windows.Input.ICommand ClearLogCommand { get; }
 
     public CaptureSetupViewModel Setup { get; }
-    private readonly IKeyboardHealth _health;
+    private readonly IKeyboardHealthDetails _health;
+    private readonly IKeyboardRouting _routing;
     private readonly IKeyboardBindingCatalog _catalog;
     public ObservableCollection<string> Diagnostics => _diagnostics;
     public Command InspectCommand { get; }
@@ -43,7 +44,8 @@ public sealed class DashboardViewModel : BindableObject
     public Command CounterCommand { get; }
     public DashboardViewModel(
         CaptureSetupViewModel setup,
-        IKeyboardHealth health,
+        IKeyboardHealthDetails health,
+        IKeyboardRouting routing,
         IKeyboardBindingCatalog catalog,
         IKeyHandlerService keyHandlerService,
         IGlobalHotkeyService globalHotkeyService,
@@ -52,6 +54,7 @@ public sealed class DashboardViewModel : BindableObject
     {
         ClearLogCommand = new Command(() => _diagnostics.Clear());
         Setup = setup;
+        _routing = routing;
         _health = health;
         _catalog = catalog;
         InspectCommand = new Command(UpdatePipelineStatus);
@@ -233,7 +236,11 @@ public sealed class DashboardViewModel : BindableObject
         {
 
             _probe = gesture;
-            ProbeResult = $"Waiting for {gesture}";
+            var origin = new KeyEventArgs { WindowId = Setup.Filter?.Invoke()?.WindowId ?? 0, Key = gesture.Key };
+            var route = _routing.Explain(new KeyBinding(gesture), origin);
+            ProbeResult = $"Waiting for {gesture} · " + string.Join(" · ", route
+                .Where(item => item.Reason != KeyboardRouteReason.Unbound)
+                .Select(item => $"{item.Scope ?? "App"} {item.Reason}"));
         }
     }
 
@@ -407,9 +414,13 @@ public sealed class DashboardViewModel : BindableObject
     private void UpdatePipelineStatus()
     {
         Inspect();
-        var health = _health.GetSnapshot();
+        var details = _health.GetDetailedSnapshot();
+        var health = details.Summary;
         CaptureStateLabel = health.IsSuspended ? "Suspended" : health.IsCapturing ? "Active" : "Waiting for window";
-        Health = $"Scopes {health.ActiveScopeCount} · Pending {health.PendingAsyncActions} · Dropped {health.DroppedEvents} · Scans {health.CompletedScans} · Rejected {health.RejectedScans}";
+        Health = $"Scopes {health.ActiveScopeCount} · Pending {health.PendingAsyncActions} · Dropped {health.DroppedEvents} · Scans {health.CompletedScans} · Rejected {health.RejectedScans} · Capacity per queue {details.QueueCapacity}";
+        var causes = details.Rejections.Where(pair => pair.Value > 0).Select(pair => $"{pair.Key} {pair.Value}")
+            .Concat(details.Interruptions.Where(pair => pair.Value > 0).Select(pair => $"{pair.Key} {pair.Value}"));
+        HealthReasons = string.Join(" · ", causes);
         PipelineStateLabel =
             (_devices.IsSupported ? $"keyboards={_devices.Devices.Count}, " : string.Empty) +
             $"views={_keyHandlerService.PlatformViewCount}, handlers={_keyHandlerService.HandlerCount}, " +
@@ -423,6 +434,7 @@ public sealed class DashboardViewModel : BindableObject
     public string CounterButton { get; private set { field = value; OnPropertyChanged(); } } = "Test button";
     public string DevicesLabel { get; private set { field = value; OnPropertyChanged(); } } = "";
     public string GlobalHotkeyStatusLabel { get; private set { field = value; OnPropertyChanged(); } } = "";
+    public string HealthReasons { get; private set { field = value; OnPropertyChanged(); } } = "";
     public string Health { get; private set { field = value; OnPropertyChanged(); } } = "";
     public string KeyMetadataLabel { get; private set { field = value; OnPropertyChanged(); } } = "Native metadata will appear here.";
     public string KeyPressedLabel { get; private set { field = value; OnPropertyChanged(); } } = "Press a physical keyboard key…";

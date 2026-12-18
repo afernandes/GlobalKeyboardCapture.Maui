@@ -1,13 +1,13 @@
 ﻿using GlobalKeyboardCapture.Maui.Core.Execution;
 using GlobalKeyboardCapture.Maui.Core.Models;
+using GlobalKeyboardCapture.Maui.Core.Services;
 
 namespace GlobalKeyboardCapture.Maui.Handlers;
 
 // Access is serialized by the owning handler's state lock.
 internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimeProvider clock)
 {
-    private const int SessionLimit = 64;
-    private readonly Dictionary<KeyboardSourceId, ScannerFrame> _deviceStates = [];
+    private readonly InputSessionRegistry<ScannerFrame> _deviceStates = new(frame => frame.Reset());
 
     internal void RemoveMatching(Func<KeyEventArgs, bool> matches, List<ScannerProgress>? interrupted)
     {
@@ -23,7 +23,6 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
             {
                 if (interrupted is not null && entry.Value.Progress() is { } item)
                     interrupted.Add(item with { Stage = ScannerStage.Interrupted });
-                entry.Value.Reset();
                 _deviceStates.Remove(entry.Key);
             }
         }
@@ -31,7 +30,6 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
 
     internal void Clear()
     {
-        foreach (var frame in _deviceStates.Values) frame.Reset();
         _deviceStates.Clear();
     }
 
@@ -42,9 +40,8 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
         ref List<ScanRejection>? rejected)
     {
         var identity = KeyboardSourceId.From(key);
-        if (_deviceStates.TryGetValue(identity, out var states) && (states.States[0].Lifetime.IsCancellationRequested || states.States[0].OriginDevice != key.Device))
+        if (_deviceStates.TryGetValue(identity, out var states) && (states.States[0].Lifetime.IsCancellationRequested || !Compatible(states.States[0].OriginDevice, key.Device)))
         {
-            states.Reset();
             _deviceStates.Remove(identity);
             states = null;
         }
@@ -58,7 +55,6 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
             {
                 if (entry.Value.States[0].Lifetime.IsCancellationRequested)
                 {
-                    entry.Value.Reset();
                     _deviceStates.Remove(entry.Key);
                     continue;
                 }
@@ -66,10 +62,10 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
                 foreach (var state in entry.Value.States)
                     if (state.ResetIfExpired(clock, timestamp))
                         BarcodeValidator.Reject(observed, ref rejected, state.Profile.Name, ScanRejectionReason.Timeout, entry.Key.Window);
-                if (Array.TrueForAll(entry.Value.States, state => !state.Active))
+                if (entry.Value.History?.Recent(timestamp) != true && Array.TrueForAll(entry.Value.States, state => !state.Active))
                     _deviceStates.Remove(entry.Key);
             }
-            if (_deviceStates.Count >= SessionLimit)
+            if (_deviceStates.Full)
             {
                 BarcodeValidator.Reject(observed, ref rejected, null, ScanRejectionReason.SessionLimitReached, key.WindowId);
                 return null;
@@ -79,11 +75,19 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
             foreach (var profile in profiles)
                 if (Applies(profile, key.Device))
                     selected[index++] = new ScannerState(profile, key.InputLifetime) { OriginDevice = key.Device };
-            states = new ScannerFrame(selected, identity);
+            states = new ScannerFrame(selected, identity)
+            {
+                History = profiles[0].Duplicates == Configuration.DuplicateScanPolicy.Allow ? null :
+                    new DuplicateScanHistory(clock, profiles[0].Duplicates, profiles[0].RepeatWindow)
+            };
             _deviceStates.Add(identity, states);
         }
         return states;
     }
+
+    private static bool Compatible(KeyboardDeviceInfo? a, KeyboardDeviceInfo? b) =>
+        ReferenceEquals(a, b) || (a?.IsVirtual == b?.IsVirtual && a?.IsExternal == b?.IsExternal &&
+            StringComparer.OrdinalIgnoreCase.Equals(a?.Descriptor, b?.Descriptor));
 
     private static bool Applies(ProfileSnapshot profile, KeyboardDeviceInfo? device) =>
         (!profile.DeviceId.HasValue || profile.DeviceId == device?.Id) &&

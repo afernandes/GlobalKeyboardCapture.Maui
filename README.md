@@ -2,6 +2,8 @@
 
 English | [Español](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/main/README.es-ES.md)
 
+> **In development for 2.5.0** — [Scanner validation, duplicate policies, shortcut JSON and routing diagnostics](docs/capture-25.md). These APIs require a build from this branch.
+
 > **New in 2.4.0** — [Scanner arbitration, user profiles, calibration and capture health](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.4.0/docs/capture-24.md). Try the shortcut editor and calibration wizard in the sample.
 
 > **Introduced in 2.3.0** — [Remappable shortcuts, gesture capture, scanner calibration and migration guidance](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.4.0/docs/capture-23.md). Page bindings now default to window routing on Windows and Android. Changing exclusive or bubbling routes resets affected partial input by default.

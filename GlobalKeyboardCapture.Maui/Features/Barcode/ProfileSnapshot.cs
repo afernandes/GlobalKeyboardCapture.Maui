@@ -25,6 +25,9 @@ internal sealed record ProfileSnapshot(
     int? FixedLength = null,
     string? DeviceDescriptor = null, ScannerMatchPolicy Policy = ScannerMatchPolicy.FirstValid)
 {
+    internal BarcodeContentPipeline? Content { get; init; }
+    internal DuplicateScanPolicy Duplicates { get; init; }
+    internal TimeSpan RepeatWindow { get; init; }
     private readonly int[] _failure = BuildFailure(EndDelimiter);
     internal ReadOnlySpan<int> Failure => _failure;
 
@@ -81,13 +84,16 @@ internal sealed record ProfileSnapshot(
             profile.StartCharacter,
             profile.EndDelimiter,
             profile.FixedLength,
-            profile.DeviceDescriptor);
+            profile.DeviceDescriptor)
+        { Content = new BarcodeContentPipeline(profile) };
     }
 
     internal static ProfileSnapshot[] Compile(KeyHandlerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (!Enum.IsDefined(options.ScannerMatchPolicy)) throw new ArgumentOutOfRangeException(nameof(options.ScannerMatchPolicy));
+        if (!Enum.IsDefined(options.DuplicateScanPolicy) || options.DuplicateScanWindow <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(options));
         if (options.BarcodeProfiles.Count == 0)
         {
             ValidateLegacyOptions(options);
@@ -108,7 +114,7 @@ internal sealed record ProfileSnapshot(
                     true,
                     true,
                     null,
-                    null)
+                    null) { Duplicates = options.DuplicateScanPolicy, RepeatWindow = options.DuplicateScanWindow }
             ];
         }
 
@@ -117,8 +123,16 @@ internal sealed record ProfileSnapshot(
         {
             var profile = options.BarcodeProfiles[i]
                 ?? throw new ArgumentException("Barcode profiles cannot contain null entries.", nameof(options));
-            profiles[i] = Create(profile) with { Policy = options.ScannerMatchPolicy };
+            profiles[i] = Create(profile) with
+            {
+                Policy = options.ScannerMatchPolicy,
+                Duplicates = options.DuplicateScanPolicy,
+                RepeatWindow = options.DuplicateScanWindow
+            };
         }
+        if (options.DuplicateScanPolicy != DuplicateScanPolicy.Allow &&
+            profiles.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count() != profiles.Length)
+            throw new ArgumentException("Repeat detection requires unique profile names.", nameof(options));
         if (options.ScannerMatchPolicy == ScannerMatchPolicy.HighestPriority)
             return profiles.Select((profile, i) => (profile, Priority: options.BarcodeProfiles[i].Priority))
                 .OrderByDescending(pair => pair.Priority).Select(pair => pair.profile).ToArray();

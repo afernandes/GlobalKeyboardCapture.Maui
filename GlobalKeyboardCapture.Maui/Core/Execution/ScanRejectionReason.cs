@@ -16,5 +16,13 @@ public enum ScanRejectionReason
     /// <summary>Mean interval exceeded the profile threshold.</summary>
     TypingTooSlow,
     /// <summary>All available source sessions are busy.</summary>
-    SessionLimitReached
+    SessionLimitReached,
+    /// <summary>The decoded numeric format or check digit was invalid.</summary>
+    InvalidFormat,
+    /// <summary>A transformation failed or declined the code.</summary>
+    TransformationFailed,
+    /// <summary>A custom predicate failed or declined the code.</summary>
+    ValidationFailed,
+    /// <summary>A repeated value was rejected by the configured policy.</summary>
+    Duplicate
 }
