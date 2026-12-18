@@ -3,224 +3,756 @@
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.CaptureScopeMode</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Configuration.GestureCaptureOptions</Target>
     <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardScopeExtensions</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Configuration.ScannerCalibrationOptions</Target>
     <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReader</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.GestureCaptureStatus</Target>
     <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReadResult</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.IContextualResettableKeyHandler</Target>
     <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReadStatus</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.InputResetReason</Target>
     <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Xaml.Keyboard</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardInputContext</Target>
     <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardRegistrationBatch</Target>
     <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.CaptureScopeMode</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.ScopeInterruptionPolicy</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Interfaces.IKeyboardShortcutService</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Services.KeyboardShortcutService</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.GestureCaptureResult</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.KeyGestureReader</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.ScannerCalibrationResult</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.ScannerCalibrationService</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Xaml.KeyboardRoutingMode</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Configuration.GestureCaptureOptions</Target>
     <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardScopeExtensions</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Configuration.ScannerCalibrationOptions</Target>
     <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReader</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.GestureCaptureStatus</Target>
     <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReadResult</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.IContextualResettableKeyHandler</Target>
     <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReadStatus</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.InputResetReason</Target>
     <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Xaml.Keyboard</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardInputContext</Target>
     <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardRegistrationBatch</Target>
     <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.CaptureScopeMode</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.ScopeInterruptionPolicy</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Interfaces.IKeyboardShortcutService</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Services.KeyboardShortcutService</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.GestureCaptureResult</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.KeyGestureReader</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.ScannerCalibrationResult</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.ScannerCalibrationService</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Xaml.KeyboardRoutingMode</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Configuration.GestureCaptureOptions</Target>
     <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardScopeExtensions</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Configuration.ScannerCalibrationOptions</Target>
     <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReader</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.GestureCaptureStatus</Target>
     <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReadResult</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.IContextualResettableKeyHandler</Target>
     <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReadStatus</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.InputResetReason</Target>
     <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Xaml.Keyboard</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardInputContext</Target>
     <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardRegistrationBatch</Target>
     <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.CaptureScopeMode</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.ScopeInterruptionPolicy</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Interfaces.IKeyboardShortcutService</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Services.KeyboardShortcutService</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.GestureCaptureResult</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.KeyGestureReader</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.ScannerCalibrationResult</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.ScannerCalibrationService</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Xaml.KeyboardRoutingMode</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Configuration.GestureCaptureOptions</Target>
     <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardScopeExtensions</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Configuration.ScannerCalibrationOptions</Target>
     <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReader</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.GestureCaptureStatus</Target>
     <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReadResult</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.IContextualResettableKeyHandler</Target>
     <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeReadStatus</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.InputResetReason</Target>
     <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Xaml.Keyboard</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardInputContext</Target>
     <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0001</DiagnosticId>
-    <Target>T:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding</Target>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardRegistrationBatch</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Execution.ScopeInterruptionPolicy</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Interfaces.IKeyboardShortcutService</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Core.Services.KeyboardShortcutService</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.GestureCaptureResult</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.KeyGestureReader</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.ScannerCalibrationResult</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.ScannerCalibrationService</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Xaml.KeyboardRoutingMode</Target>
     <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:GlobalKeyboardCapture.Maui.Core.Services.KeyHandlerService.GetRegisteredBindings</Target>
+    <Target>F:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.RoutingModeProperty</Target>
     <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:GlobalKeyboardCapture.Maui.Core.Services.KeyHandlerService.GetRegisteredBindings</Target>
+    <Target>F:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.ShortcutIdProperty</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.get_ScopeInterruption</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.get_Shortcuts</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.set_ScopeInterruption(GlobalKeyboardCapture.Maui.Core.Execution.ScopeInterruptionPolicy)</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardScopeExtensions.RegisterHandlers(GlobalKeyboardCapture.Maui.Core.Interfaces.IKeyboardCaptureScope,System.Action{GlobalKeyboardCapture.Maui.Core.Execution.KeyboardRegistrationBatch})</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.get_RoutingMode</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.get_ShortcutId</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.set_RoutingMode(GlobalKeyboardCapture.Maui.Xaml.KeyboardRoutingMode)</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.set_ShortcutId(System.String)</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>F:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.RoutingModeProperty</Target>
     <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:GlobalKeyboardCapture.Maui.Core.Services.KeyHandlerService.GetRegisteredBindings</Target>
+    <Target>F:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.ShortcutIdProperty</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.get_ScopeInterruption</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.get_Shortcuts</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.set_ScopeInterruption(GlobalKeyboardCapture.Maui.Core.Execution.ScopeInterruptionPolicy)</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardScopeExtensions.RegisterHandlers(GlobalKeyboardCapture.Maui.Core.Interfaces.IKeyboardCaptureScope,System.Action{GlobalKeyboardCapture.Maui.Core.Execution.KeyboardRegistrationBatch})</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.get_RoutingMode</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.get_ShortcutId</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.set_RoutingMode(GlobalKeyboardCapture.Maui.Xaml.KeyboardRoutingMode)</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.set_ShortcutId(System.String)</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>F:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.RoutingModeProperty</Target>
     <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
-    <Target>M:GlobalKeyboardCapture.Maui.Core.Services.KeyHandlerService.GetRegisteredBindings</Target>
+    <Target>F:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.ShortcutIdProperty</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.get_ScopeInterruption</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.get_Shortcuts</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.set_ScopeInterruption(GlobalKeyboardCapture.Maui.Core.Execution.ScopeInterruptionPolicy)</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardScopeExtensions.RegisterHandlers(GlobalKeyboardCapture.Maui.Core.Interfaces.IKeyboardCaptureScope,System.Action{GlobalKeyboardCapture.Maui.Core.Execution.KeyboardRegistrationBatch})</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.get_RoutingMode</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.get_ShortcutId</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.set_RoutingMode(GlobalKeyboardCapture.Maui.Xaml.KeyboardRoutingMode)</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.set_ShortcutId(System.String)</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>F:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.RoutingModeProperty</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>F:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.ShortcutIdProperty</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.get_ScopeInterruption</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.get_Shortcuts</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Configuration.KeyHandlerOptions.set_ScopeInterruption(GlobalKeyboardCapture.Maui.Core.Execution.ScopeInterruptionPolicy)</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Core.Execution.KeyboardScopeExtensions.RegisterHandlers(GlobalKeyboardCapture.Maui.Core.Interfaces.IKeyboardCaptureScope,System.Action{GlobalKeyboardCapture.Maui.Core.Execution.KeyboardRegistrationBatch})</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.get_RoutingMode</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.get_ShortcutId</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.set_RoutingMode(GlobalKeyboardCapture.Maui.Xaml.KeyboardRoutingMode)</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:GlobalKeyboardCapture.Maui.Xaml.KeyboardBinding.set_ShortcutId(System.String)</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0008</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeHandler</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0008</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.KeySequenceHandler</Target>
+    <Left>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-android36.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0008</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeHandler</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0008</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.KeySequenceHandler</Target>
+    <Left>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-ios26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0008</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeHandler</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0008</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.KeySequenceHandler</Target>
+    <Left>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-maccatalyst26.0/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0008</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.BarcodeHandler</Target>
+    <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
+    <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0008</DiagnosticId>
+    <Target>T:GlobalKeyboardCapture.Maui.Handlers.KeySequenceHandler</Target>
     <Left>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Left>
     <Right>lib/net10.0-windows10.0.19041/GlobalKeyboardCapture.Maui.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

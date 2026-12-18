@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Update this to the latest stable 2.x package after every compatible release. -->
-    <PublicApiBaselineVersion>2.1.0</PublicApiBaselineVersion>
+    <PublicApiBaselineVersion>2.2.0</PublicApiBaselineVersion>
     <EnablePackageValidation>true</EnablePackageValidation>
     <EnableStrictModeForCompatibleFrameworksInPackage>true</EnableStrictModeForCompatibleFrameworksInPackage>
     <EnableStrictModeForBaselineValidation>true</EnableStrictModeForBaselineValidation>
@@ -12,6 +12,6 @@
     <ApiCompatSuppressionFile Include="$(MSBuildThisFileDirectory)CompatibilitySuppressions.xml" />
     <!-- Reviewed API additions only. Remove when the baseline includes this surface. -->
     <ApiCompatSuppressionFile Include="$(MSBuildThisFileDirectory)CaptureApiAdditions.xml"
-                              Condition="'$(UsePublishedApiBaseline)' == 'true' and '$(PublicApiBaselineVersion)' == '2.1.0'" />
+                              Condition="'$(UsePublishedApiBaseline)' == 'true' and '$(PublicApiBaselineVersion)' == '2.2.0'" />
   </ItemGroup>
 </Project>

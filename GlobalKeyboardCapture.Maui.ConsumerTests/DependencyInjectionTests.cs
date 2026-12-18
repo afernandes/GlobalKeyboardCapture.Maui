@@ -37,6 +37,23 @@ public sealed class DependencyInjectionTests
     }
 
     [Fact]
+    public async Task AddKeyboardHandling_WithoutWindow_ResolvesShortcutsAndReportsUnavailable()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddKeyboardHandling(options => options.Shortcuts.Add("clear", "Ctrl+L"));
+        await using var provider = services.BuildServiceProvider();
+        var shortcuts = provider.GetRequiredService<IKeyboardShortcutService>();
+        Assert.True(shortcuts.TryRebind("clear", new(KeyboardKey.F2)));
+        Assert.Equal("F2", provider.GetRequiredService<IKeyboardShortcutService>().Export()["clear"]);
+        var reader = provider.GetRequiredService<Handlers.KeyGestureReader>();
+        var calibration = provider.GetRequiredService<Handlers.ScannerCalibrationService>();
+        var token = TestContext.Current.CancellationToken;
+        Assert.Equal(GestureCaptureStatus.Unavailable, (await reader.CaptureAsync(cancellationToken: token)).Status);
+        Assert.Equal(GestureCaptureStatus.Unavailable, (await calibration.CalibrateAsync(cancellationToken: token)).Status);
+    }
+
+    [Fact]
     public async Task AddKeyboardHandling_OptionsMutatedBeforeResolution_UsesOriginalProfile()
     {
         var services = new ServiceCollection();

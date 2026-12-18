@@ -12,8 +12,7 @@ internal sealed class BarcodeReadSession : IDisposable
     private readonly BarcodeHandler _handler;
     private readonly IKeyboardCaptureScope? _scope;
     private readonly long? _windowId;
-    private readonly int? _deviceId;
-    private readonly string? _descriptor;
+    private readonly ScannerSelection _selection;
     private readonly KeyboardDeviceFilter _filter;
     private readonly IKeyboardDeviceService? _devices;
     private readonly Channel<BarcodeReadResult> _channel;
@@ -27,15 +26,8 @@ internal sealed class BarcodeReadSession : IDisposable
     {
         _scope = scope;
         _filter = filter;
-        _windowId = filter.WindowId;
-        _deviceId = filter.DeviceId;
-        _descriptor = filter.Descriptor;
-        for (var current = scope; current is not null; current = (current as CaptureScope)?.Parent)
-        {
-            _windowId ??= current.DeviceFilter?.WindowId;
-            _deviceId ??= current.DeviceFilter?.DeviceId;
-            _descriptor ??= current.DeviceFilter?.Descriptor;
-        }
+        _selection = new ScannerSelection(filter, scope, profiles);
+        _windowId = _selection.WindowId;
         _devices = devices;
         _single = single;
         _channel = Channel.CreateBounded<BarcodeReadResult>(new BoundedChannelOptions(capacity)
@@ -44,7 +36,14 @@ internal sealed class BarcodeReadSession : IDisposable
             AllowSynchronousContinuations = false,
             FullMode = BoundedChannelFullMode.Wait
         });
-        _handler = new BarcodeHandler(profiles, null) { ReadOutcome = Offer };
+        _handler = new BarcodeHandler(profiles, null, singleOutcome: true);
+        _handler.ScanCompleted += (_, scan) => Offer(new BarcodeReadResult(BarcodeReadStatus.Success, scan));
+        _handler.ScanRejected += (_, rejection) =>
+        {
+            // Idle-session expiration is diagnostic. The reader has its own deadline.
+            if (rejection.Reason != ScanRejectionReason.Timeout)
+                Offer(new BarcodeReadResult(BarcodeReadStatus.Rejected, rejection: rejection));
+        };
         _handler.OnReset = () => End(_scope is { IsEnabled: false }
             ? BarcodeReadStatus.ScopeEnded : BarcodeReadStatus.Unavailable);
     }
@@ -89,11 +88,7 @@ internal sealed class BarcodeReadSession : IDisposable
 
     private void Disconnected(object? sender, KeyboardDeviceInfo device)
     {
-        var selection = _deviceId;
-        var descriptor = _descriptor;
-        if (selection is null && descriptor is null) return;
-        if (selection.HasValue && selection != device.Id) return;
-        if (descriptor is not null && !string.Equals(device.Descriptor, descriptor, StringComparison.OrdinalIgnoreCase)) return;
+        if (!_selection.IsLastDevice(device, _devices!.Devices)) return;
         End(BarcodeReadStatus.DeviceDisconnected);
     }
 

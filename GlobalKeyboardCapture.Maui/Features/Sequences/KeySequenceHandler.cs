@@ -7,12 +7,42 @@ namespace GlobalKeyboardCapture.Maui.Handlers;
 /// <summary>
 /// Matches ordered key-gesture sequences such as Ctrl+K followed by Ctrl+C.
 /// </summary>
-public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKeyHandler
+public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualResettableKeyHandler
 {
     /// <summary>Gets or initializes the UI scheduler and callback error reporter.</summary>
     public KeyboardActionDispatcher Execution { get; init; } = new();
     private long _inputGeneration;
     private CancellationToken _lifetime;
+
+    private KeyboardDeviceInfo? _sourceDevice;
+
+    void IContextualResettableKeyHandler.ResetInput(KeyboardInputContext context)
+    {
+        InterruptMatching(context.Matches);
+    }
+
+    private void InterruptMatching(Func<KeyEventArgs, bool> matches)
+    {
+        bool changed = false;
+        lock (_lockObject)
+        {
+            if (_source is not { } origin || !matches(new KeyEventArgs
+            {
+                Platform = origin.Item1,
+                WindowId = origin.Item2,
+                Device = _sourceDevice
+            })) return;
+            _inputGeneration++;
+            _source = null;
+            _sourceDevice = null;
+            foreach (var registration in _sequences.Values)
+            {
+                changed |= HasProgress(registration);
+                ClearProgress(registration);
+            }
+        }
+        if (changed) RaiseProgressChanged();
+    }
 
     internal void Interrupt(KeyEventArgs key)
     {
@@ -38,6 +68,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
         {
             _inputGeneration++;
             _source = null;
+            _sourceDevice = null;
             foreach (var registration in _sequences.Values) ClearProgress(registration);
         }
         RaiseProgressChanged();
@@ -296,6 +327,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IResettableKe
             }
             _lifetime = key.InputLifetime;
             _source = source;
+            _sourceDevice = key.Device;
             inputGeneration = _inputGeneration;
             foreach (var registration in _sequences.Values)
             {

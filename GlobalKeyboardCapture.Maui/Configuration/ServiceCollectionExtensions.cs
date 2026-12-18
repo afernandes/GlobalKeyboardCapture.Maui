@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
         var settings = options.Snapshot();
         var profiles = ProfileSnapshot.Compile(options);
         services.AddSingleton(configured);
+        services.AddSingleton<IKeyboardShortcutService>(new KeyboardShortcutService(options.Shortcuts));
         services.AddSingleton(provider => new KeyboardHandlerFactory(
             settings, profiles, provider.GetRequiredService<ILogger<KeyboardHandlerFactory>>()));
         services.AddSingleton(provider => new KeyHandlerService(
@@ -36,6 +37,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IKeyHandlerService>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardCaptureStateProvider>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardBindingInspector>(provider => provider.GetRequiredService<KeyHandlerService>());
+        services.AddTransient<KeyGestureReader>();
+        services.AddTransient<ScannerCalibrationService>();
         services.AddTransient(provider => new Handlers.BarcodeReader(
             provider.GetRequiredService<IKeyHandlerService>(), profiles,
             provider.GetRequiredService<IKeyboardDeviceService>(), null, null));

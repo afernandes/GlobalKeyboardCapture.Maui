@@ -5,6 +5,28 @@ namespace GlobalKeyboardCapture.Maui.Xaml;
 /// <summary>One declarative page shortcut. Bind commands using the page's data type.</summary>
 public sealed class KeyboardBinding : BindableObject
 {
+    /// <summary>Identifies the routing mode property.</summary>
+    public static readonly BindableProperty RoutingModeProperty =
+        BindableProperty.Create(nameof(RoutingMode), typeof(KeyboardRoutingMode), typeof(KeyboardBinding), KeyboardRoutingMode.Automatic);
+
+    /// <summary>Controls which window can trigger this binding.</summary>
+    public KeyboardRoutingMode RoutingMode
+    {
+        get => (KeyboardRoutingMode)GetValue(RoutingModeProperty);
+        set => SetValue(RoutingModeProperty, value);
+    }
+
+    /// <summary>Identifies the application shortcut identifier property.</summary>
+    public static readonly BindableProperty ShortcutIdProperty =
+        BindableProperty.Create(nameof(ShortcutId), typeof(string), typeof(KeyboardBinding));
+
+    /// <summary>Optional remappable shortcut identifier. Takes precedence over Gesture.</summary>
+    public string? ShortcutId
+    {
+        get => (string?)GetValue(ShortcutIdProperty);
+        set => SetValue(ShortcutIdProperty, value);
+    }
+
     /// <summary>Identifies the gesture property.</summary>
     public static readonly BindableProperty GestureProperty =
         BindableProperty.Create(nameof(Gesture), typeof(string), typeof(KeyboardBinding), string.Empty);

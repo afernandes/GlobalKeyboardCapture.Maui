@@ -6,6 +6,7 @@ namespace GlobalKeyboardCapture.Maui.Handlers;
 internal sealed class ScannerState(ProfileSnapshot profile, CancellationToken lifetime)
 {
     internal CancellationToken Lifetime { get; } = lifetime;
+    internal KeyboardDeviceInfo? OriginDevice { get; init; }
     public ProfileSnapshot Profile { get; } = profile;
     public StringBuilder Buffer { get; } = new(50);
     public KeyboardDeviceInfo? Device { get; private set; }

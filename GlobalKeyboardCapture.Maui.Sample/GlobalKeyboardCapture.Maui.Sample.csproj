@@ -36,6 +36,7 @@
 
 	<PropertyGroup Condition="'$(WindowsRuntimeIntegrationBuild)' == 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
+		<DefineConstants>$(DefineConstants);WINDOWS_INTEGRATION</DefineConstants>
 		<WindowsPackageType>None</WindowsPackageType>
 		<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
 	</PropertyGroup>

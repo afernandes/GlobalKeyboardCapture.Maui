@@ -21,34 +21,46 @@ internal sealed class HandlerRegistry
             ? registrations : _unfiltered;
     }
 
-    private void Publish()
+    internal void Publish()
     {
         Snapshot = _handlers.ToArray();
         _byDevice = null;
         _unfiltered = [];
         // Avoid rebuilding an index for small or predominantly generic lists.
         if (Snapshot.Length < 32) return;
-        var ids = new HashSet<int>();
+        var counts = new Dictionary<int, int>();
         var filtered = 0;
         foreach (var entry in Snapshot)
         {
             if (entry.DeviceFilter?.DeviceId is not int id) continue;
             filtered++;
-            ids.Add(id);
-            if (ids.Count > 16) return;
+            counts[id] = counts.GetValueOrDefault(id) + 1;
+            if (counts.Count > 16) return;
         }
-        if (filtered * 2 < Snapshot.Length || ids.Count < 2) return;
-        _unfiltered = Array.FindAll(Snapshot, static entry => entry.DeviceFilter?.DeviceId is null);
-        _byDevice = new Dictionary<int, HandlerRegistration[]>(ids.Count);
-        foreach (var id in ids)
-            _byDevice[id] = Array.FindAll(Snapshot,
-                entry => entry.DeviceFilter?.DeviceId is not int target || target == id);
+        if (filtered * 2 < Snapshot.Length || counts.Count < 2) return;
+        _unfiltered = new HandlerRegistration[Snapshot.Length - filtered];
+        var generic = 0;
+        _byDevice = new Dictionary<int, HandlerRegistration[]>(counts.Count);
+        foreach (var pair in counts)
+            _byDevice.Add(pair.Key, new HandlerRegistration[pair.Value + _unfiltered.Length]);
+        foreach (var id in _byDevice.Keys) counts[id] = 0;
+        foreach (var entry in Snapshot)
+        {
+            if (entry.DeviceFilter?.DeviceId is int id)
+                _byDevice[id][counts[id]++] = entry;
+            else
+            {
+                _unfiltered[generic++] = entry;
+                foreach (var pair in _byDevice)
+                    pair.Value[counts[pair.Key]++] = entry;
+            }
+        }
     }
 
     internal HandlerRegistration? Find(long id) => _handlers.Find(item => item.Id == id);
 
     internal HandlerRegistration GetOrAdd(IKeyHandler handler, int priority, CaptureScope? scope,
-        KeyboardDeviceFilter? deviceFilter, out bool added)
+        KeyboardDeviceFilter? deviceFilter, out bool added, bool publish = true)
     {
         var existing = _handlers.Find(registration =>
             ReferenceEquals(registration.Handler, handler)
@@ -70,7 +82,7 @@ internal sealed class HandlerRegistry
         else
             _handlers.Insert(insertionIndex, registration);
 
-        Publish();
+        if (publish) Publish();
         return registration;
     }
 

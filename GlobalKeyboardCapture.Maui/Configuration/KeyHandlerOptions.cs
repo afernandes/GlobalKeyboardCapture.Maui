@@ -10,9 +10,16 @@ public class KeyHandlerOptions
     /// <summary>Controls incomplete scanner and sequence input on focus exclusion. Defaults to preserving progress.</summary>
     public Core.Execution.FocusInterruptionPolicy FocusInterruption { get; set; }
 
+    /// <summary>Controls partial input across exclusive and bubbling route changes.</summary>
+    public Core.Execution.ScopeInterruptionPolicy ScopeInterruption { get; set; }
+
+    /// <summary>Default gesture strings indexed by stable application shortcut identifiers.</summary>
+    public IDictionary<string, string> Shortcuts { get; private set; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
     internal KeyHandlerOptions Copy()
     {
         var copy = (KeyHandlerOptions)MemberwiseClone();
+        copy.Shortcuts = new Dictionary<string, string>(Shortcuts, StringComparer.Ordinal);
         copy.BarcodeProfiles = BarcodeProfiles.Select(profile => profile?.Copy()
             ?? throw new ArgumentException("Barcode profiles cannot contain null entries.")).ToList();
         return copy;

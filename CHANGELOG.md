@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-18
+
+### Added
+
+- Customizable XAML shortcuts with atomic import, export and reset, temporary gesture capture and scanner calibration from timing samples.
+- Batch handler registration, contextual input resets and explicit page routing modes.
+
+### Changed
+
+- Visible XAML pages now route shortcuts to their own window on Windows and Android. Set `RoutingMode="Application"` to share them.
+- Scanner and sequence progress resets by default when an exclusive or bubbling route changes for the source. Set `ScopeInterruption` to `Preserve` to retain progress.
+- Incremental page binding updates and fewer allocations when publishing indexed handler registrations.
+
+### Fixed
+
+- Scanner reads reject mismatched services and incompatible filters, respect profile device selection and distinguish profile expiration from read deadlines.
+- Asynchronous handler cancellation runs outside the caller's thread and asynchronous disposal waits for cancellation callbacks.
+
+
 ## [2.2.0] - 2026-12-17
 
 ### Added
@@ -118,7 +137,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - Initial Windows and Android keyboard capture, hotkey, and barcode-scanner support.
 
-[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.3.0
 [2.2.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.2.0
 [2.1.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.1.0
 [2.0.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.0.0

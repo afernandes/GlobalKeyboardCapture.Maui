@@ -9,6 +9,20 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
     private const int SessionLimit = 64;
     private readonly Dictionary<(KeyboardPlatform Platform, long Window, int? Id, long Connection), ScannerState[]> _deviceStates = [];
 
+    internal void RemoveMatching(Func<KeyEventArgs, bool> matches)
+    {
+        foreach (var entry in _deviceStates)
+        {
+            var source = new KeyEventArgs
+            {
+                WindowId = entry.Key.Window,
+                Platform = entry.Key.Platform,
+                Device = entry.Value[0].OriginDevice
+            };
+            if (matches(source)) _deviceStates.Remove(entry.Key);
+        }
+    }
+
     internal void Clear() => _deviceStates.Clear();
 
     internal void Remove(KeyEventArgs key) => _deviceStates.Remove(Identity(key));
@@ -51,7 +65,7 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
             }
             states = new ScannerState[profiles.Length];
             for (var i = 0; i < states.Length; i++)
-                states[i] = new ScannerState(profiles[i], key.InputLifetime);
+                states[i] = new ScannerState(profiles[i], key.InputLifetime) { OriginDevice = key.Device };
             _deviceStates.Add(identity, states);
         }
         return states;

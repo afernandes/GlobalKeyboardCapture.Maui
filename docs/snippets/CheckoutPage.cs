@@ -1,5 +1,5 @@
-﻿using GlobalKeyboardCapture.Maui.Core.Interfaces;
-using GlobalKeyboardCapture.Maui.Configuration;
+﻿using GlobalKeyboardCapture.Maui.Configuration;
+using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
 using GlobalKeyboardCapture.Maui.Handlers;
 using Microsoft.Maui.ApplicationModel;

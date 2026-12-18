@@ -11,6 +11,7 @@ internal sealed class CaptureScope : IKeyboardCaptureScope
     private int _isEnabled;
     private bool _isDisposed;
     private readonly List<CaptureScope> _children = [];
+    internal KeyHandlerService Owner => _owner;
     internal CaptureScope? Parent { get; }
     internal CaptureScopeMode Mode { get; }
 
@@ -30,14 +31,16 @@ internal sealed class CaptureScope : IKeyboardCaptureScope
 
     internal CaptureScope CreateChild(string name, CaptureScopeMode mode, KeyboardDeviceFilter? filter)
     {
+        CaptureScope child;
         lock (_scopeLock)
         {
             ThrowIfDisposed();
-            var child = new CaptureScope(_owner, name, mode != CaptureScopeMode.Disabled, filter, this, mode);
+            child = new CaptureScope(_owner, name, mode != CaptureScopeMode.Disabled, filter, this, mode);
             _owner.TrackChild(child);
             _children.Add(child);
-            return child;
         }
+        _owner.RefreshRoutes();
+        return child;
     }
 
     public CaptureScope(
@@ -73,8 +76,10 @@ internal sealed class CaptureScope : IKeyboardCaptureScope
             lock (_scopeLock)
             {
                 ThrowIfDisposed();
+                if ((_isEnabled != 0) == value) return;
                 Volatile.Write(ref _isEnabled, value ? 1 : 0);
             }
+            _owner.RefreshRoutes();
             if (!value) _owner.ResetScope(this);
         }
     }
@@ -101,6 +106,15 @@ internal sealed class CaptureScope : IKeyboardCaptureScope
             ThrowIfDisposed();
             var registration = _owner.RegisterHandler(handler, priority, this, deviceFilter);
             return registration;
+        }
+    }
+
+    internal IDisposable RegisterBatch(KeyboardRegistrationBatch batch)
+    {
+        lock (_scopeLock)
+        {
+            ThrowIfDisposed();
+            return _owner.RegisterBatch(this, batch);
         }
     }
 

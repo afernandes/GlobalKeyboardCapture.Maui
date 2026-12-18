@@ -10,6 +10,7 @@ internal sealed class AsyncKeyboardQueue
     private readonly Action<Exception> _reportError;
     private readonly object _gate = new();
     private CancellationTokenSource? _current;
+    private Task _canceling = Task.CompletedTask;
     private bool _disposed;
 
     public AsyncKeyboardQueue(int capacity, Func<KeyEventArgs, CancellationToken, Task> execute,
@@ -37,15 +38,12 @@ internal sealed class AsyncKeyboardQueue
 
     public void Reset()
     {
-        CancellationTokenSource? current;
         lock (_gate)
         {
             while (_channel.Reader.TryRead(out _)) { }
-            current = _current;
+            if (_current is { IsCancellationRequested: false } current)
+                _canceling = current.CancelAsync();
         }
-        try { current?.Cancel(); }
-        catch (ObjectDisposedException) { }
-        catch (Exception exception) { _reportError(exception); }
     }
 
     private async Task RunAsync()
@@ -67,8 +65,16 @@ internal sealed class AsyncKeyboardQueue
             catch (Exception exception) { _reportError(exception); }
             finally
             {
-                lock (_gate) _current = null;
-                cancellation.Dispose();
+                Task canceling;
+                lock (_gate)
+                {
+                    _current = null;
+                    canceling = _canceling;
+                    _canceling = Task.CompletedTask;
+                }
+                try { await canceling.ConfigureAwait(false); }
+                catch (Exception exception) { _reportError(exception); }
+                finally { cancellation.Dispose(); }
             }
         }
     }
