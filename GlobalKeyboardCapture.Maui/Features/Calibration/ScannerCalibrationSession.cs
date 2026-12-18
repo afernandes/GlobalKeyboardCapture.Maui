@@ -9,16 +9,31 @@ namespace GlobalKeyboardCapture.Maui.Handlers;
 internal sealed class ScannerCalibrationSession(ScannerCalibrationOptions options) : TemporaryCapture<ScannerCalibrationResult>
 {
     private readonly List<double> _intervals = [];
-    private (KeyboardPlatform Platform, long Window, int? Id, long Connection)? _origin;
+    private KeyboardSourceId? _origin;
+    private KeyboardDeviceInfo? _device;
+
+    protected override bool Affected(KeyboardInputContext context) =>
+        _origin is { } origin && context.Matches(new KeyEventArgs
+        {
+            Device = _device,
+            Platform = origin.Platform,
+            WindowId = origin.Window
+        });
+
     private KeyboardKey _terminator;
     private int _length;
     private int _minimum = int.MaxValue;
     private int _count;
+    private int _maximum;
+    private int _discarded;
+    private int _sampleStart;
+    private bool _skip;
     private long _last;
     private double _terminatorGap;
     private bool _finished;
 
-    protected override ScannerCalibrationResult End(GestureCaptureStatus reason) => new(reason);
+    protected override ScannerCalibrationResult End(GestureCaptureStatus reason) =>
+        new(reason, _count) { DiscardedSamples = _discarded };
 
     protected override void Observe(KeyEventArgs key)
     {
@@ -35,13 +50,19 @@ internal sealed class ScannerCalibrationSession(ScannerCalibrationOptions option
             return;
         }
         var terminator = key.Key is KeyboardKey.Enter or KeyboardKey.Tab;
-        var character = key.Key == KeyboardKey.Space ? ' ' : key.Character ?? (key.Text is { Length: > 0 } text ? text[0] : (char?)null);
+        if (_skip)
+        {
+            if (terminator) _skip = false;
+            return;
+        }
+        var character = KeyboardTextResolver.First(key);
         if (!terminator && character is null) return;
-        var source = (key.Platform, key.WindowId, key.Device?.Id, key.Device?.ConnectionId ?? 0);
+        var source = KeyboardSourceId.From(key);
         _origin ??= source;
+        _device ??= key.Device;
         if (_origin != source || key.ControlKey || key.AltKey || key.WindowsKey)
         {
-            Reject();
+            Reject("Source or modifiers changed", terminator, true);
             return;
         }
 
@@ -51,24 +72,28 @@ internal sealed class ScannerCalibrationSession(ScannerCalibrationOptions option
             var elapsed = Stopwatch.GetElapsedTime(_last, timestamp);
             if (elapsed < TimeSpan.Zero || elapsed >= options.MaxGap)
             {
-                Reject();
+                Reject("Invalid timing", terminator);
                 return;
             }
-            if (terminator) _terminatorGap = Math.Max(_terminatorGap, elapsed.TotalMilliseconds);
-            else _intervals.Add(elapsed.TotalMilliseconds);
+            if (!terminator) _intervals.Add(elapsed.TotalMilliseconds);
         }
         var prefix = options.ExpectedPrefix ?? string.Empty;
         if (terminator)
         {
             if (_length - prefix.Length < 2 || (_count > 0 && _terminator != key.Key))
             {
-                Reject();
+                Reject("Inconsistent length or terminator", true);
                 return;
             }
+            _terminatorGap = Math.Max(_terminatorGap, Stopwatch.GetElapsedTime(_last, timestamp).TotalMilliseconds);
+            _maximum = Math.Max(_maximum, _length - prefix.Length);
             _terminator = key.Key;
             _minimum = Math.Min(_minimum, _length - prefix.Length);
             _length = 0;
-            if (++_count == options.SampleCount)
+            _sampleStart = _intervals.Count;
+            _count++;
+            Report(null);
+            if (_count == options.SampleCount)
             {
                 _finished = true;
                 _ = Task.Run(Finish);
@@ -79,25 +104,47 @@ internal sealed class ScannerCalibrationSession(ScannerCalibrationOptions option
         if (key.Text is { Length: > 1 } || _length >= 4096 ||
             (_length < prefix.Length && character != prefix[_length]))
         {
-            Reject();
+            Reject("Invalid prefix, length or text", false);
             return;
         }
         _length++;
         _last = timestamp;
     }
 
-    private void Reject() => Complete(End(GestureCaptureStatus.InconsistentSamples));
+    private void Reject(string reason, bool ended, bool fatal = false)
+    {
+        _discarded++;
+        _intervals.RemoveRange(_sampleStart, _intervals.Count - _sampleStart);
+        _length = 0;
+        _skip = !ended;
+        Report(reason);
+        if (fatal || _discarded > options.MaxDiscardedSamples)
+            Complete(End(GestureCaptureStatus.InconsistentSamples));
+    }
+
+    private void Report(string? reason)
+    {
+        try { options.Progress?.Report(new(_count, options.SampleCount, _discarded, reason)); }
+        catch (Exception error) { System.Diagnostics.Debug.WriteLine(error.GetType().Name); }
+    }
 
     private void Finish()
     {
         _intervals.Sort();
         if (_intervals[^1] <= 0)
         {
-            Reject();
+            Complete(End(GestureCaptureStatus.InconsistentSamples));
             return;
         }
         var percentile = (int)Math.Ceiling(_intervals.Count * 0.95) - 1;
         Complete(new ScannerCalibrationResult(GestureCaptureStatus.Success, _count, _origin?.Id,
-            _terminator, _intervals.Average(), _intervals[percentile], _intervals[^1], _minimum, options.ExpectedPrefix, _terminatorGap));
+            _terminator, _intervals.Average(), _intervals[percentile], _intervals[^1], _minimum, options.ExpectedPrefix, _terminatorGap)
+        {
+            MaximumLength = _maximum,
+            DiscardedSamples = _discarded,
+            MedianMilliseconds = (_intervals[(_intervals.Count - 1) / 2] + _intervals[_intervals.Count / 2]) / 2,
+            P99Milliseconds = _intervals[(int)Math.Ceiling(_intervals.Count * 0.99) - 1],
+            MinimumMilliseconds = _intervals[0]
+        });
     }
 }

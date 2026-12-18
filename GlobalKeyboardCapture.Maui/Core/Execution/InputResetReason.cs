@@ -10,5 +10,9 @@ public enum InputResetReason
     /// <summary>A scope or one of its parents was disabled.</summary>
     ScopeDisabled,
     /// <summary>A matching exclusive or bubbling route changed.</summary>
-    RouteChanged
+    RouteChanged,
+    /// <summary>Input from this origin was excluded by focus policy.</summary>
+    FocusChanged,
+    /// <summary>The source device was disconnected.</summary>
+    DeviceDisconnected
 }

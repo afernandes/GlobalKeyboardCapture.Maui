@@ -8,11 +8,21 @@ namespace GlobalKeyboardCapture.Maui.Handlers;
 /// <summary>
 /// Dispatches normalized key gestures to actions on the MAUI main thread.
 /// </summary>
-public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBindingProvider
+public sealed class HotkeyHandler : IKeyHandler, IContextualResettableKeyHandler, IKeyBindingProvider
 {
     /// <summary>Gets or initializes the UI scheduler and callback error reporter.</summary>
     public KeyboardActionDispatcher Execution { get; init; } = new();
     private long _inputGeneration;
+    private readonly HashSet<HotkeyInvocation> _scheduled = [];
+
+    void IContextualResettableKeyHandler.ResetInput(KeyboardInputContext context)
+    {
+        lock (_hotkeysLock)
+        {
+            _scheduled.RemoveWhere(invocation => invocation.Matches(context));
+            foreach (var item in _hotkeys.Values) item.Async?.Reset(context);
+        }
+    }
 
     /// <inheritdoc/>
     public void ResetInput()
@@ -20,6 +30,7 @@ public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBind
         lock (_hotkeysLock)
         {
             Interlocked.Increment(ref _inputGeneration);
+            _scheduled.Clear();
             foreach (var item in _hotkeys.Values) item.Async?.Reset();
         }
     }
@@ -252,6 +263,7 @@ public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBind
 
         Func<bool>? enabled = null;
         Action? action = null;
+        HotkeyInvocation? invocation = null;
         long registrationId = 0;
         var generation = Interlocked.Read(ref _inputGeneration);
         var binding = new KeyBinding(gesture, key.Location);
@@ -259,10 +271,11 @@ public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBind
         {
             if (_locatedHotkeys.TryGetValue(binding, out var registration) || _hotkeys.TryGetValue(gesture, out registration))
             {
+                invocation = new HotkeyInvocation(key);
+                _scheduled.Add(invocation);
                 if (registration.Async is { } asyncAction)
                 {
-                    var lifetime = key.InputLifetime;
-                    action = () => asyncAction.Invoke(lifetime);
+                    action = () => asyncAction.Invoke(invocation);
                 }
                 else
                     action = registration.Action;
@@ -271,21 +284,37 @@ public sealed class HotkeyHandler : IKeyHandler, IResettableKeyHandler, IKeyBind
             }
         }
 
-        if (action is null || enabled?.Invoke() == false)
-            return;
+        if (invocation is null) return;
+        if (enabled is not null)
+        {
+            var allowed = false;
+            try { allowed = enabled(); }
+            finally
+            {
+                if (!allowed)
+                {
+                    lock (_hotkeysLock) _scheduled.Remove(invocation);
+                }
+            }
+            if (!allowed) return;
+            lock (_hotkeysLock)
+                if (!_scheduled.Contains(invocation)) return;
+        }
 
-        Schedule(action, binding, gesture, registrationId, generation, key.InputLifetime);
-        key.Handled = true;
+        if (Schedule(action!, binding, gesture, registrationId, generation, invocation)) key.Handled = true;
     }
 
-    private void Schedule(Action action, KeyBinding binding, KeyGesture gesture, long registrationId, long generation, CancellationToken lifetime)
+    private bool Schedule(Action action, KeyBinding binding, KeyGesture gesture, long registrationId, long generation, HotkeyInvocation invocation)
     {
-        Execution.Dispatch(action, "HotkeyAction", () =>
+        return Execution.Dispatch(action, "HotkeyAction", () =>
         {
             lock (_hotkeysLock)
-                return !lifetime.IsCancellationRequested && generation == _inputGeneration &&
+                return _scheduled.Remove(invocation) && !invocation.Lifetime.IsCancellationRequested && generation == _inputGeneration &&
                     (_locatedHotkeys.TryGetValue(binding, out var current) || _hotkeys.TryGetValue(gesture, out current))
                     && current.Id == registrationId;
+        }, () =>
+        {
+            lock (_hotkeysLock) _scheduled.Remove(invocation);
         });
     }
 

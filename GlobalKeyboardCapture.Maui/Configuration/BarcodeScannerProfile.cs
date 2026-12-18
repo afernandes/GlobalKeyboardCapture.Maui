@@ -34,6 +34,9 @@ public sealed class BarcodeScannerProfile
     /// <summary>Gets or sets the minimum decoded payload length.</summary>
     public int MinLength { get; set; } = 5;
 
+    /// <summary>Higher values win ties with HighestPriority arbitration.</summary>
+    public int Priority { get; set; }
+
     /// <summary>Gets or sets the maximum raw scan length.</summary>
     public int MaxLength { get; set; } = 4096;
 

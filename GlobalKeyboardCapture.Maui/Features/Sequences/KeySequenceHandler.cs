@@ -28,8 +28,8 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         {
             if (_source is not { } origin || !matches(new KeyEventArgs
             {
-                Platform = origin.Item1,
-                WindowId = origin.Item2,
+                Platform = origin.Platform,
+                WindowId = origin.Window,
                 Device = _sourceDevice
             })) return;
             _inputGeneration++;
@@ -44,22 +44,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         if (changed) RaiseProgressChanged();
     }
 
-    internal void Interrupt(KeyEventArgs key)
-    {
-        var changed = false;
-        lock (_lockObject)
-        {
-            if (_source != (key.Platform, key.WindowId, key.Device?.Id, key.Device?.ConnectionId ?? 0)) return;
-            foreach (var registration in _sequences.Values)
-            {
-                changed |= HasProgress(registration);
-                ClearProgress(registration);
-            }
-        }
-        if (changed) RaiseProgressChanged();
-    }
-
-    private (KeyboardPlatform, long, int?, long)? _source;
+    private KeyboardSourceId? _source;
 
     /// <inheritdoc/>
     public void ResetInput()
@@ -261,6 +246,12 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         return changed;
     }
 
+    internal (KeyGesture First, string Name)[] Prefixes()
+    {
+        lock (_lockObject)
+            return _sequences.Values.Select(item => (item.Sequence[0], item.Key)).ToArray();
+    }
+
     /// <summary>Gets a detached snapshot of every registered sequence's current progress.</summary>
     /// <returns>Progress entries in registration order.</returns>
     public IReadOnlyList<KeySequenceProgress> GetProgressSnapshot()
@@ -316,7 +307,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         lock (_lockObject)
         {
             ThrowIfDisposed();
-            var source = (key.Platform, key.WindowId, key.Device?.Id, key.Device?.ConnectionId ?? 0);
+            var source = KeyboardSourceId.From(key);
             if (_lifetime.IsCancellationRequested || (_source.HasValue && _source.Value != source))
             {
                 foreach (var registration in _sequences.Values)
@@ -385,9 +376,12 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
 
         if (completedActions is not null)
         {
-            key.Handled |= completedRegistrations is { Count: > 0 };
             foreach (var action in completedActions)
-                DispatchAction(action, inputGeneration, key.InputLifetime);
+            {
+                // Resolving a previously deferred prefix must not consume an unrelated key.
+                if (DispatchAction(action, inputGeneration, key.InputLifetime) && completedRegistrations?.Contains(action) == true)
+                    key.Handled = true;
+            }
         }
     }
 
@@ -503,9 +497,9 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         }, "SequenceProgress");
     }
 
-    private void DispatchAction(SequenceRegistration registration, long generation, CancellationToken lifetime)
+    private bool DispatchAction(SequenceRegistration registration, long generation, CancellationToken lifetime)
     {
-        Execution.Dispatch(registration.Action, "SequenceAction", () =>
+        return Execution.TryDispatch(registration.Action, "SequenceAction", () =>
         {
             lock (_lockObject) return !lifetime.IsCancellationRequested && !_isDisposed && generation == _inputGeneration
                 && _sequences.TryGetValue(registration.Key, out var current) && current.Id == registration.Id;

@@ -8,8 +8,18 @@ using Microsoft.Extensions.Logging;
 namespace GlobalKeyboardCapture.Maui.Core.Services;
 
 /// <inheritdoc cref="IKeyHandlerService"/>
-public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStateProvider, IKeyboardBindingInspector, IDisposable, IAsyncDisposable
+public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStateProvider, IKeyboardBindingCatalog, IKeyboardHealth, IDisposable, IAsyncDisposable
 {
+    private readonly CaptureHealth _health = new();
+
+    /// <inheritdoc/>
+    public KeyboardHealthSnapshot GetSnapshot()
+    {
+        lock (_lockObject)
+            return _health.Snapshot(_registry.Snapshot, _isDisposed, _activeSuspensions.Count > 0,
+                _platformViews.Count, TemporaryCaptures.Count);
+    }
+
     private readonly object _lockObject = new();
     private readonly KeyboardEventPipeline _pipeline;
     private readonly ScopeRouter _router = new();
@@ -19,8 +29,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
     private readonly ILogger<KeyHandlerService> _logger;
     private readonly CaptureSettings _options;
     private readonly HashSet<long> _activeSuspensions = [];
-    private readonly PlatformViewRegistry _platformViews;
-    private long _nextPlatformViewRegistrationId;
+    private readonly CaptureLifecycle _platformViews;
     private long _nextSuspensionId;
     private bool _isDisposed;
     private Task _shutdown = Task.CompletedTask;
@@ -28,6 +37,24 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
     private readonly CaptureDiagnostics _diagnostics;
     private readonly InputInterruptionCoordinator _interruptions;
     private readonly AsyncHandlerCoordinator _workers = new();
+    internal TemporaryCaptureCoordinator TemporaryCaptures { get; } = new();
+    private IKeyboardDeviceService? _devices;
+
+    internal void ObserveDevices(IKeyboardDeviceService devices)
+    {
+        _devices = devices;
+        devices.DeviceDisconnected += OnDisconnected;
+    }
+
+    private void OnDisconnected(object? sender, KeyboardDeviceInfo device)
+    {
+        HandlerRegistration[] registrations;
+        lock (_lockObject) registrations = _registry.Snapshot;
+        foreach (var entry in registrations)
+            if (entry.Active && entry.Handler is IContextualResettableKeyHandler)
+                _interruptions.Reset(entry, InputResetReason.DeviceDisconnected, key =>
+                    key.Device?.Id == device.Id && key.Device.ConnectionId == device.ConnectionId);
+    }
 
     /// <inheritdoc/>
     public event EventHandler<KeyboardDiagnosticEventArgs>? DiagnosticEvent
@@ -68,6 +95,30 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         HandlerRegistration[] registrations;
         lock (_lockObject) registrations = _registry.Snapshot;
         return KeyboardBindingInspector.Inspect(registrations);
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<KeyboardBindingCandidate> FindBindings(KeyBinding binding, KeyboardDeviceFilter? filter = null)
+    {
+        HandlerRegistration[] registrations;
+        lock (_lockObject) registrations = _registry.Snapshot;
+        return KeyboardBindingInspector.Candidates(registrations, true)
+            .Where(item => item.Binding.Overlaps(binding) && KeyboardFilterIntersection.TryMerge(item.Filter, filter, out _))
+            .ToArray();
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<KeyboardBindingConflict> AnalyzeConflicts(KeyEventArgs? origin = null)
+    {
+        HandlerRegistration[] registrations;
+        CaptureScope[] routes;
+        lock (_lockObject)
+        {
+            registrations = _registry.Snapshot;
+            routes = _router.Snapshot;
+        }
+        return KeyboardBindingInspector.Inspect(registrations, true, _options.StopOnHandled, origin,
+            origin is null ? default : ScopeRoute.Select(routes, origin));
     }
 
     /// <inheritdoc/>
@@ -158,7 +209,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         _diagnostics = new CaptureDiagnostics(_options, _logger, this);
         _interruptions = new InputInterruptionCoordinator(_logger);
         _pipeline = new KeyboardEventPipeline(_options, _logger, TryEnqueue, ReportIgnoredEvent);
-        _platformViews = new PlatformViewRegistry(_logger);
+        _platformViews = new CaptureLifecycle(_platformHandler, _logger);
         _platformHandler.ConfigureHandler(HandleKeyPress);
         if (_options.EnableDiagnostics)
             _platformHandler.ConfigureDiagnostics(_diagnostics.Report);
@@ -168,34 +219,10 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
     public void Initialize(object platformView)
     {
         ArgumentNullException.ThrowIfNull(platformView);
-        ThrowIfDisposed();
-
         lock (_lockObject)
         {
             ThrowIfDisposed();
-            if (_platformViews.TryGetValue(platformView, out var existing))
-            {
-                existing.IsPermanent = true;
-                return;
-            }
-
-            try
-            {
-                PrepareForPlatformViewAttachment();
-                _platformHandler.Attach(platformView);
-                _platformViews.Add(
-                    platformView,
-                    new PlatformViewRegistration(
-                        ++_nextPlatformViewRegistrationId,
-                        platformView,
-                        isPermanent: true,
-                        leaseCount: 0));
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to initialize platform handler");
-                throw;
-            }
+            _platformViews.Attach(platformView, true);
         }
     }
 
@@ -219,6 +246,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
             // crash the platform input pipeline.
             if (_isDisposed) return;
             isSuspended = _activeSuspensions.Count > 0;
+            _health.Input();
             generation = _generation;
             currentHandlers = _options.EnableDiagnostics || metricsEnabled
                 ? _registry.Snapshot : _registry.Select(key.Device?.Id);
@@ -248,7 +276,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         {
             if (metricsEnabled) KeyboardMetricsRecorder.RecordEventIgnored();
             if (_options.FocusInterruption == FocusInterruptionPolicy.ResetPartialInput)
-                KeyboardEventPipeline.Interrupt(currentHandlers, key);
+                _interruptions.Exclude(currentHandlers, key);
             return;
         }
 
@@ -281,9 +309,11 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
     {
         lock (_lockObject)
         {
-            return !_isDisposed && generation == _generation && _activeSuspensions.Count == 0
-                && registration.Active && registration.Scope is not { IsEnabled: false }
-                && registration.Queue?.TryEnqueue(key) == true;
+            if (_isDisposed || generation != _generation || _activeSuspensions.Count != 0 ||
+                !registration.Active || registration.Scope is { IsEnabled: false }) return false;
+            if (registration.Queue?.TryEnqueue(key) == true) return true;
+            _health.Dropped();
+            return false;
         }
     }
 
@@ -314,7 +344,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
             ThrowIfDisposed();
 
             var registration = _registry.GetOrAdd(handler, priority, scope, deviceFilter, out var added);
-            if (!added) return new HandlerRegistrationToken(this, registration.Id);
+            if (!added) return HandlerRegistrationToken.Unowned;
             ConfigureQueue(registration);
             return new HandlerRegistrationToken(this, registration.Id);
         }
@@ -322,6 +352,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
 
     private void ConfigureQueue(HandlerRegistration registration)
     {
+        _health.Track(registration, 1);
         if (registration.Handler is IAsyncKeyHandler asyncHandler)
             registration.Queue = new AsyncKeyboardQueue(_options.AsyncQueueCapacity,
                 (snapshot, token) => ExecuteIfActive(registration, asyncHandler, snapshot, token),
@@ -419,104 +450,21 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         {
             ThrowIfDisposed();
 
-            if (_platformViews.TryGetValue(platformView, out var existing))
-            {
-                existing.LeaseCount++;
-                return new PlatformViewLease(this, platformView, existing.Id);
-            }
-
-            try
-            {
-                PrepareForPlatformViewAttachment();
-                _platformHandler.Attach(platformView);
-                var registration = new PlatformViewRegistration(
-                    ++_nextPlatformViewRegistrationId,
-                    platformView,
-                    isPermanent: false,
-                    leaseCount: 1);
-                _platformViews.Add(platformView, registration);
-                return new PlatformViewLease(this, platformView, registration.Id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to attach platform handler");
-                throw;
-            }
+            return new PlatformViewLease(this, platformView, _platformViews.Attach(platformView, false));
         }
     }
 
     /// <inheritdoc/>
     public bool DetachPlatformView(object platformView)
     {
-        if (platformView is null)
-            return false;
-
         lock (_lockObject)
-        {
-            if (_isDisposed || !_platformViews.Remove(platformView))
-                return false;
-
-            try
-            {
-                _platformHandler.Detach(platformView);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to detach platform handler");
-                throw;
-            }
-
-            return true;
-        }
-    }
-
-    private void PrepareForPlatformViewAttachment()
-    {
-        if (_platformHandler.SupportsMultiplePlatformViews || _platformViews.Count == 0)
-            return;
-
-        foreach (var registration in _platformViews.Values)
-        {
-            try
-            {
-                _platformHandler.Detach(registration.PlatformView);
-            }
-            catch (Exception exception)
-            {
-                _logger.LogWarning(exception, "Failed to detach a previous platform view during rebind");
-            }
-        }
-
-        _platformViews.Clear();
+            return platformView is not null && !_isDisposed && _platformViews.Detach(platformView);
     }
 
     internal void ReleasePlatformView(object platformView, long registrationId)
     {
         lock (_lockObject)
-        {
-            if (_isDisposed
-                || !_platformViews.TryGetValue(platformView, out var registration)
-                || registration.Id != registrationId)
-            {
-                return;
-            }
-
-            if (registration.LeaseCount > 0)
-                registration.LeaseCount--;
-
-            if (registration.IsPermanent || registration.LeaseCount > 0)
-                return;
-
-            _platformViews.Remove(platformView);
-            try
-            {
-                _platformHandler.Detach(platformView);
-            }
-            catch (Exception exception)
-            {
-                _logger.LogError(exception, "Failed to release platform-view attachment");
-            }
-        }
+            if (!_isDisposed) _platformViews.Release(platformView, registrationId);
     }
 
     /// <inheritdoc/>
@@ -606,6 +554,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         if (removed.Length == 0) return;
         foreach (var registration in removed)
         {
+            _health.Track(registration, -1);
             registration.Active = false;
             if (registration.Queue is { } queue) _workers.Track(queue);
         }
@@ -713,6 +662,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         if (!shouldDispose)
             return;
 
+        if (_devices is not null) _devices.DeviceDisconnected -= OnDisconnected;
         foreach (var registration in registrations) Retire(registration);
         lock (_lockObject) _shutdown = _workers.DrainAsync();
 

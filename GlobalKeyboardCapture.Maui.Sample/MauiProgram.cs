@@ -22,6 +22,8 @@ namespace GlobalKeyboardCapture.Maui.Sample
             builder.Logging.AddDebug();
 #endif
 
+            builder.Services.AddTransient<CaptureSetupViewModel>();
+            builder.Services.AddTransient<DashboardViewModel>();
             builder.Services.AddTransient<MainPage>();
 
             var layoutTranslationCache =

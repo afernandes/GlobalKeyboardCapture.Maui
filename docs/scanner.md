@@ -20,7 +20,7 @@ No Android, o scanner com relógio padrão mede os intervalos pelo horário nati
 
 Cada combinação de plataforma, janela, dispositivo e conexão possui buffers independentes por perfil. Há no máximo 64 sessões por handler; sessões inativas/expiradas podem ceder espaço, mas uma leitura ativa não é desalojada para admitir outra origem. Eventos sem identificação compartilham uma sessão por plataforma e janela.
 
-Um terminador limpa apenas os perfis aplicáveis que o reconhecem; pode ser texto para outro perfil. Se vários perfis completarem uma leitura no mesmo evento, vence o primeiro configurado que a validar.
+Um terminador pode ser texto para outro protocolo. Por padrão, vence o primeiro perfil válido na mesma fronteira. Na versão 2.4, uma leitura de tamanho fixo pode reservar o delimitador seguinte para evitar duplicação. Consulte [políticas de arbitragem e progresso](capture-24.md).
 
 ## Eventos e lifecycle
 

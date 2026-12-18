@@ -6,10 +6,20 @@ namespace GlobalKeyboardCapture.Maui.Core.Services;
 
 internal sealed class InputInterruptionCoordinator(ILogger logger)
 {
+    internal void Exclude(HandlerRegistration[] registrations, KeyEventArgs key)
+    {
+        var source = KeyboardSourceId.From(key);
+        foreach (var entry in registrations)
+            if (entry.Active && entry.Scope is not { IsEnabled: false } && entry.Scope?.Matches(key) != false &&
+                entry.DeviceFilter?.Matches(key) != false && entry.Handler is IContextualResettableKeyHandler)
+                Reset(entry, InputResetReason.FocusChanged, candidate => KeyboardSourceId.From(candidate) == source);
+    }
+
     internal void Reset(HandlerRegistration registration, InputResetReason reason,
         Func<KeyEventArgs, bool>? changed = null)
     {
-        if (reason != InputResetReason.RouteChanged) registration.Queue?.Reset();
+        if (reason is InputResetReason.Suspension or InputResetReason.Removal or InputResetReason.ScopeDisabled)
+            registration.Queue?.Reset();
         try
         {
             if (registration.Handler is IContextualResettableKeyHandler contextual)

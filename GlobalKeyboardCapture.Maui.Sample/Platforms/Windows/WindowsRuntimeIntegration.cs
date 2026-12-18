@@ -75,6 +75,8 @@ internal static class WindowsRuntimeIntegration
             if (Environment.GetEnvironmentVariable("GKC_XAML_ONLY") == "1")
             {
 #if WINDOWS_INTEGRATION
+                await VerifySetupAsync(page, (Core.Services.KeyHandlerService)service);
+                evidence.Add("PASS SetupEditorAndCalibration");
                 await VerifyWindowBindingsAsync(page, service);
                 evidence.Add("PASS WindowBindingIsolation");
 #endif
@@ -157,6 +159,30 @@ internal static class WindowsRuntimeIntegration
     // Exercise real pages and routing without sending input to the desktop.
     [System.Runtime.CompilerServices.UnsafeAccessor(System.Runtime.CompilerServices.UnsafeAccessorKind.Method, Name = "HandleKeyPress")]
     private static extern void Dispatch(Core.Services.KeyHandlerService service, KeyEventArgs args);
+
+    private static async Task VerifySetupAsync(Page page, Core.Services.KeyHandlerService service)
+    {
+        var setup = ((DashboardViewModel)page.BindingContext).Setup;
+        if (!ReferenceEquals(page.FindByName<CaptureSetupView>("SetupView")?.BindingContext, setup))
+            throw new InvalidOperationException("Setup view is not bound to its view model.");
+
+        var id = Configuration.KeyboardPageScope.ForWindow(page.Window!).WindowId!.Value;
+        setup.Capture.Execute(null);
+        Dispatch(service, new KeyEventArgs { WindowId = id, Key = KeyboardKey.F9 });
+        await WaitUntilAsync(() => setup.Ready, "shortcut capture");
+        if (!setup.CanApply) throw new InvalidOperationException(setup.Status);
+        setup.Apply.Execute(null);
+        if (setup.Current != "F9") throw new InvalidOperationException(setup.Status);
+        setup.Selected = "Inventory";
+        if (setup.Current != "Ctrl+L") throw new InvalidOperationException("Profile inherited an override.");
+        setup.Selected = "Checkout";
+        if (setup.Current != "F9") throw new InvalidOperationException("Profile lost its override.");
+        setup.Reset.Execute(null);
+        setup.Calibrate.Execute(null);
+        if (!setup.Busy) throw new InvalidOperationException(setup.Status);
+        Dispatch(service, new KeyEventArgs { WindowId = id, Key = KeyboardKey.Escape });
+        await WaitUntilAsync(() => setup.Ready, "calibration cancellation");
+    }
 
     private static async Task VerifyWindowBindingsAsync(Page page, IKeyHandlerService service)
     {

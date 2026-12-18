@@ -1,4 +1,6 @@
-﻿namespace GlobalKeyboardCapture.Maui.Core.Execution;
+﻿using GlobalKeyboardCapture.Maui.Handlers;
+
+namespace GlobalKeyboardCapture.Maui.Core.Execution;
 
 internal sealed class AsyncHotkey(
     Func<CancellationToken, Task> callback,
@@ -7,8 +9,8 @@ internal sealed class AsyncHotkey(
     KeyboardActionDispatcher dispatcher)
 {
     private readonly object _gate = new();
-    private readonly HashSet<CancellationTokenSource> _active = [];
-    private readonly Queue<CancellationToken> _pending = new();
+    private readonly Dictionary<CancellationTokenSource, HotkeyInvocation> _active = [];
+    private readonly Queue<HotkeyInvocation> _pending = new();
     private long _nextTicket;
     private long? _scheduled;
 
@@ -20,11 +22,25 @@ internal sealed class AsyncHotkey(
         }
     }
 
+    internal void Reset(KeyboardInputContext context)
+    {
+        lock (_gate)
+        {
+            for (var n = _pending.Count; n > 0; n--)
+            {
+                var item = _pending.Dequeue();
+                if (!item.Matches(context)) _pending.Enqueue(item);
+            }
+            foreach (var pair in _active)
+                if (pair.Value.Matches(context)) _ = ObserveCancellation(pair.Key.CancelAsync());
+        }
+    }
+
     private void CancelActive()
     {
         _pending.Clear();
         _scheduled = null;
-        foreach (var source in _active) _ = ObserveCancellation(source.CancelAsync());
+        foreach (var source in _active.Keys) _ = ObserveCancellation(source.CancelAsync());
         _active.Clear();
     }
 
@@ -34,12 +50,12 @@ internal sealed class AsyncHotkey(
         catch (Exception error) { dispatcher.Report("HotkeyCancellation", error); }
     }
 
-    public void Invoke(CancellationToken lifetime)
+    public void Invoke(HotkeyInvocation invocation)
     {
         CancellationTokenSource source;
         lock (_gate)
         {
-            if (lifetime.IsCancellationRequested) return;
+            if (invocation.Lifetime.IsCancellationRequested) return;
             if (_active.Count > 0 || _scheduled.HasValue)
             {
                 switch (policy)
@@ -51,26 +67,27 @@ internal sealed class AsyncHotkey(
                         break;
                     case KeyboardConcurrencyPolicy.KeepLatest:
                         _pending.Clear();
-                        _pending.Enqueue(lifetime);
+                        _pending.Enqueue(invocation);
                         return;
                     case KeyboardConcurrencyPolicy.Queue:
                         if (_pending.Count >= capacity)
                             throw new InvalidOperationException("Async hotkey queue is full.");
-                        _pending.Enqueue(lifetime);
+                        _pending.Enqueue(invocation);
                         return;
                 }
             }
-            source = Begin(lifetime);
+            source = Begin(invocation);
         }
         _ = Execute(source);
     }
 
-    private CancellationTokenSource Begin(CancellationToken lifetime)
+    private CancellationTokenSource Begin(HotkeyInvocation invocation)
     {
+        var lifetime = invocation.Lifetime;
         var source = lifetime.CanBeCanceled
             ? CancellationTokenSource.CreateLinkedTokenSource(lifetime)
             : new CancellationTokenSource();
-        _active.Add(source);
+        _active.Add(source, invocation);
         return source;
     }
 
@@ -81,10 +98,10 @@ internal sealed class AsyncHotkey(
         {
             if (_scheduled != ticket) return;
             _scheduled = null;
-            while (_pending.TryDequeue(out var lifetime))
+            while (_pending.TryDequeue(out var invocation))
             {
-                if (lifetime.IsCancellationRequested) continue;
-                source = Begin(lifetime);
+                if (invocation.Lifetime.IsCancellationRequested) continue;
+                source = Begin(invocation);
                 break;
             }
         }

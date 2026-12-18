@@ -28,6 +28,9 @@ public sealed class DependencyInjectionTests
         var inspector = provider.GetRequiredService<IKeyboardBindingInspector>();
         Assert.Same(pipeline, state);
         Assert.Same(pipeline, inspector);
+        Assert.Same(pipeline, provider.GetRequiredService<IKeyboardBindingCatalog>());
+        Assert.Same(pipeline, provider.GetRequiredService<IKeyboardHealth>());
+        Assert.Same(provider.GetRequiredService<IKeyboardShortcutService>(), provider.GetRequiredService<IKeyboardShortcutProfiles>());
         Assert.Same(pipeline, provider.GetRequiredService<KeyHandlerService>());
         Assert.False(state.CaptureState.IsCapturing);
         Assert.Empty(inspector.GetBindingConflicts());

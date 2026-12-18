@@ -11,25 +11,14 @@ internal sealed class ScannerSelection
 
     internal ScannerSelection(KeyboardDeviceFilter filter, IKeyboardCaptureScope? scope, ProfileSnapshot[] profiles)
     {
+        for (var current = scope; current is not null; current = (current as CaptureScope)?.Parent)
+            if (!KeyboardFilterIntersection.TryMerge(filter, current.DeviceFilter, out filter))
+                throw new ArgumentException("Conflicting scope and scanner filters.", nameof(filter));
+        WindowId = filter.WindowId;
         var id = filter.DeviceId;
         var descriptor = filter.Descriptor;
         var external = filter.IsExternal;
         var virtualDevice = filter.IsVirtual;
-        var platform = filter.Platform;
-        WindowId = filter.WindowId;
-        for (var current = scope; current is not null; current = (current as CaptureScope)?.Parent)
-        {
-            if (current.DeviceFilter is not { } inherited) continue;
-            id = Merge(id, inherited.DeviceId);
-            WindowId = Merge(WindowId, inherited.WindowId);
-            external = Merge(external, inherited.IsExternal);
-            virtualDevice = Merge(virtualDevice, inherited.IsVirtual);
-            platform = Merge(platform, inherited.Platform);
-            if (!Compatible(descriptor, inherited.Descriptor))
-                throw new ArgumentException("Conflicting device descriptors.", nameof(filter));
-            descriptor ??= inherited.Descriptor;
-        }
-
         _sources = profiles
             .Where(p => (!id.HasValue || !p.DeviceId.HasValue || id == p.DeviceId)
                 && Compatible(descriptor, p.DeviceDescriptor))
@@ -49,11 +38,4 @@ internal sealed class ScannerSelection
 
     private static bool Compatible(string? left, string? right) =>
         left is null || right is null || string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
-
-    private static T? Merge<T>(T? left, T? right) where T : struct
-    {
-        if (left.HasValue && right.HasValue && !EqualityComparer<T?>.Default.Equals(left, right))
-            throw new ArgumentException("Conflicting scope and scanner filters.");
-        return left ?? right;
-    }
 }

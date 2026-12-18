@@ -48,6 +48,8 @@ internal sealed class BarcodeReadSession : IDisposable
             ? BarcodeReadStatus.ScopeEnded : BarcodeReadStatus.Unavailable);
     }
 
+    internal void Observe(EventHandler<ScannerProgress> progress) => _handler.ProgressChanged += progress;
+
     internal ChannelReader<BarcodeReadResult> Queue => _channel.Reader;
     internal BarcodeReadStatus? Terminal
     {

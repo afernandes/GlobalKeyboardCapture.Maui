@@ -1,8 +1,10 @@
 ﻿using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using GlobalKeyboardCapture.Maui.Configuration;
 using GlobalKeyboardCapture.Maui.Core.Interfaces;
 using GlobalKeyboardCapture.Maui.Core.Models;
+using GlobalKeyboardCapture.Maui.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GlobalKeyboardCapture.Maui.Xaml;
@@ -10,7 +12,7 @@ namespace GlobalKeyboardCapture.Maui.Xaml;
 internal sealed class PageKeyboardBindings : ObservableCollection<KeyboardBinding>
 {
     private readonly Page _page;
-    private readonly HashSet<KeyboardBinding> _observed = [];
+    private readonly Dictionary<KeyboardBinding, int> _observed = [];
     private readonly Dictionary<KeyboardBinding, PageShortcut> _active = [];
     private IKeyboardCaptureScope? _scope;
     private IKeyboardShortcutService? _shortcuts;
@@ -29,7 +31,7 @@ internal sealed class PageKeyboardBindings : ObservableCollection<KeyboardBindin
         page.Loaded += Refresh;
         page.HandlerChanged += Refresh;
         page.PropertyChanged += PageChanged;
-        CollectionChanged += Refresh;
+        CollectionChanged += CollectionUpdated;
     }
 
     private void Appearing(object? sender, EventArgs args)
@@ -65,8 +67,9 @@ internal sealed class PageKeyboardBindings : ObservableCollection<KeyboardBindin
         MainThread.BeginInvokeOnMainThread(() =>
         {
             if (!ReferenceEquals(sender, _shortcuts)) return;
-            foreach (var item in _observed)
-                if (!string.IsNullOrEmpty(item.ShortcutId)) Update(item);
+            foreach (var item in _observed.Keys)
+                if (!string.IsNullOrEmpty(item.ShortcutId) &&
+                    (args is not ShortcutChanges changes || changes.Ids.Contains(item.ShortcutId))) Update(item);
         });
     }
 
@@ -151,24 +154,53 @@ internal sealed class PageKeyboardBindings : ObservableCollection<KeyboardBindin
         current.Update(gesture, command, item.CommandParameter);
     }
 
+    private void Forget(KeyboardBinding item)
+    {
+        item.PropertyChanged -= Changed;
+        RemoveBinding(item);
+        BindableObject.SetInheritedBindingContext(item, null);
+    }
+
+    private void CollectionUpdated(object? sender, NotifyCollectionChangedEventArgs args)
+    {
+        if (args.Action == NotifyCollectionChangedAction.Move) return;
+        if (args.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (var item in _observed.Keys) Forget(item);
+            _observed.Clear();
+        }
+        if (args.OldItems is not null)
+        {
+            foreach (KeyboardBinding item in args.OldItems)
+            {
+                if (--_observed[item] != 0) continue;
+                _observed.Remove(item);
+                Forget(item);
+            }
+        }
+        if (args.NewItems is not null)
+        {
+            foreach (KeyboardBinding item in args.NewItems)
+            {
+                var count = _observed.GetValueOrDefault(item);
+                _observed[item] = count + 1;
+                if (count > 0) continue;
+                BindableObject.SetInheritedBindingContext(item, _page.BindingContext);
+                item.PropertyChanged += Changed;
+                Update(item);
+            }
+        }
+        if (Count == 0 || _scope is null) Refresh(sender, args);
+    }
+
     private void Refresh(object? sender, EventArgs args)
     {
         if (_updating) return;
         _updating = true;
         try
         {
-            foreach (var item in _observed.Where(item => !Contains(item)).ToArray())
-            {
-                item.PropertyChanged -= Changed;
-                RemoveBinding(item);
-                _observed.Remove(item);
-                BindableObject.SetInheritedBindingContext(item, null);
-            }
-            foreach (var item in this)
-            {
+            foreach (var item in _observed.Keys)
                 BindableObject.SetInheritedBindingContext(item, _page.BindingContext);
-                if (_observed.Add(item)) item.PropertyChanged += Changed;
-            }
 
             var services = _page.Handler?.MauiContext?.Services;
             if (!_visible || !_page.IsVisible || !_page.IsLoaded || Count == 0 || services is null)

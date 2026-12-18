@@ -21,20 +21,33 @@ public sealed class KeyboardActionDispatcher
     public void Dispatch(Action action, string operation, Func<bool>? isCurrent = null) =>
         Dispatch(action, operation, isCurrent, null);
 
-    internal void Dispatch(Action action, string operation, Func<bool>? isCurrent, Action? rejected)
+    /// <summary>Attempts to schedule work. Returns false only when dispatch fails before the callback starts.</summary>
+    /// <remarks>Acceptance does not guarantee successful execution or that the optional guard will pass.</remarks>
+    public bool TryDispatch(Action action, string operation, Func<bool>? isCurrent = null) =>
+        Dispatch(action, operation, isCurrent, null);
+
+    internal bool Dispatch(Action action, string operation, Func<bool>? isCurrent, Action? rejected)
     {
         ArgumentNullException.ThrowIfNull(action);
+        var state = 0;
         try
         {
-            _dispatcher.Dispatch(() => Invoke(() =>
+            _dispatcher.Dispatch(() =>
             {
-                if (isCurrent is null || isCurrent()) action();
-            }, operation));
+                if (Interlocked.CompareExchange(ref state, 1, 0) != 0) return;
+                Invoke(() =>
+                {
+                    if (isCurrent is null || isCurrent()) action();
+                }, operation);
+            });
+            return true;
         }
         catch (Exception exception)
         {
-            rejected?.Invoke();
+            var accepted = Interlocked.CompareExchange(ref state, -1, 0) == 1;
+            if (!accepted) rejected?.Invoke();
             Report(operation, exception);
+            return accepted;
         }
     }
 

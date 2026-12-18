@@ -12,9 +12,9 @@ public sealed class ScannerCalibrationService(IKeyHandlerService service)
         CancellationToken cancellationToken = default)
     {
         options ??= new ScannerCalibrationOptions();
-        if (options.SampleCount is < 2 or > 100 || options.MaxGap <= TimeSpan.Zero || options.ExpectedPrefix?.Length > 128)
+        if (options.MaxDiscardedSamples is < 0 or > 100 || options.SampleCount is < 2 or > 100 || options.MaxGap <= TimeSpan.Zero || options.ExpectedPrefix?.Length > 128)
             throw new ArgumentOutOfRangeException(nameof(options));
         return new ScannerCalibrationSession(options).RunAsync(service, options.Filter, true,
-            options.Timeout, cancellationToken);
+            options.Timeout, options.Concurrency, cancellationToken);
     }
 }

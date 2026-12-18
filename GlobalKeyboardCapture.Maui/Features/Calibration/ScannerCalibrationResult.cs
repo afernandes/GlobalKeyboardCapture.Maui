@@ -43,6 +43,31 @@ public sealed class ScannerCalibrationResult
     /// <summary>Shortest decoded sample excluding the configured prefix.</summary>
     public int MinimumLength { get; }
 
+    /// <summary>Maximum observed decoded length.</summary>
+    public int MaximumLength { get; internal init; }
+    /// <summary>Number of malformed samples.</summary>
+    public int DiscardedSamples { get; internal init; }
+    /// <summary>Median inter-character interval.</summary>
+    public double MedianMilliseconds { get; internal init; }
+    /// <summary>Nearest-rank 99th percentile interval.</summary>
+    public double P99Milliseconds { get; internal init; }
+    /// <summary>Minimum inter-character interval.</summary>
+    public double MinimumMilliseconds { get; internal init; }
+    /// <summary>Observed range of inter-character intervals.</summary>
+    public double RangeMilliseconds => MaximumMilliseconds - MinimumMilliseconds;
+
+    /// <summary>Checks an independent calibration against the proposed timing, prefix, terminator and length limits.</summary>
+    public bool AcceptsValidation(ScannerCalibrationResult validation)
+    {
+        ArgumentNullException.ThrowIfNull(validation);
+        if (Status != GestureCaptureStatus.Success || validation.Status != GestureCaptureStatus.Success) return false;
+        var profile = CreateSuggestedProfile("Validation");
+        return DeviceId == validation.DeviceId && Terminator == validation.Terminator && _prefix == validation._prefix &&
+            validation.MinimumLength >= profile.MinLength &&
+            Math.Max(validation.MaximumMilliseconds, validation._terminatorGap) < profile.InterCharacterTimeout.TotalMilliseconds &&
+            validation.MaximumMilliseconds <= profile.MaxAverageInterCharacterDelay!.Value.TotalMilliseconds;
+    }
+
     /// <summary>Creates a detached proposal with timing margins. Verify with new samples before using it.</summary>
     public BarcodeScannerProfile CreateSuggestedProfile(string name)
     {

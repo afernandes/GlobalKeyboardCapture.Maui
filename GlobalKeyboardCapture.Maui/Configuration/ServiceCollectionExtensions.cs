@@ -27,13 +27,20 @@ public static class ServiceCollectionExtensions
         var settings = options.Snapshot();
         var profiles = ProfileSnapshot.Compile(options);
         services.AddSingleton(configured);
-        services.AddSingleton<IKeyboardShortcutService>(new KeyboardShortcutService(options.Shortcuts));
+        var shortcuts = new KeyboardShortcutService(options.Shortcuts);
+        services.AddSingleton<IKeyboardShortcutService>(shortcuts);
+        services.AddSingleton<IKeyboardShortcutProfiles>(shortcuts);
+        services.AddSingleton<IKeyboardHealth>(provider => provider.GetRequiredService<KeyHandlerService>());
+        services.AddSingleton<IKeyboardBindingCatalog>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton(provider => new KeyboardHandlerFactory(
             settings, profiles, provider.GetRequiredService<ILogger<KeyboardHandlerFactory>>()));
-        services.AddSingleton(provider => new KeyHandlerService(
-            provider.GetRequiredService<IPlatformKeyHandler>(),
-            provider.GetRequiredService<ILogger<KeyHandlerService>>(),
-            options));
+        services.AddSingleton(provider =>
+        {
+            var service = new KeyHandlerService(provider.GetRequiredService<IPlatformKeyHandler>(),
+                provider.GetRequiredService<ILogger<KeyHandlerService>>(), options);
+            service.ObserveDevices(provider.GetRequiredService<IKeyboardDeviceService>());
+            return service;
+        });
         services.AddSingleton<IKeyHandlerService>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardCaptureStateProvider>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardBindingInspector>(provider => provider.GetRequiredService<KeyHandlerService>());

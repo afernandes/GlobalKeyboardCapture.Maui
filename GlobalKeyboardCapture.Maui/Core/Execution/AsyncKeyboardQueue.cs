@@ -28,6 +28,7 @@ internal sealed class AsyncKeyboardQueue
         Completion = Task.Run(RunAsync);
     }
 
+    internal int Count => _channel.Reader.Count;
     public Task Completion { get; }
     public bool TryEnqueue(KeyEventArgs key)
     {
