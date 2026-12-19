@@ -5,7 +5,7 @@ using GlobalKeyboardCapture.Maui.Core.Services;
 namespace GlobalKeyboardCapture.Maui.Handlers;
 
 // Access is serialized by the owning handler's state lock.
-internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimeProvider clock)
+internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimeProvider clock, ReaderScanHistory? history = null)
 {
     private readonly InputSessionRegistry<ScannerFrame> _deviceStates = new(frame => frame.Reset());
 
@@ -37,6 +37,7 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
         KeyEventArgs key,
         long timestamp,
         bool observed,
+        ref ScanBatch batch,
         ref List<ScanRejection>? rejected)
     {
         var identity = KeyboardSourceId.From(key);
@@ -59,9 +60,7 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
                     continue;
                 }
                 if (entry.Value.Pending?.Outcome.HasValue == true) continue;
-                foreach (var state in entry.Value.States)
-                    if (state.ResetIfExpired(clock, timestamp))
-                        BarcodeValidator.Reject(observed, ref rejected, state.Profile.Name, ScanRejectionReason.Timeout, entry.Key.Window);
+                entry.Value.ExpireCandidates(clock, timestamp, observed, ref batch);
                 if (entry.Value.History?.Recent(timestamp) != true && Array.TrueForAll(entry.Value.States, state => !state.Active))
                     _deviceStates.Remove(entry.Key);
             }
@@ -75,11 +74,18 @@ internal sealed class BarcodeSessionRegistry(ProfileSnapshot[] profiles, TimePro
             foreach (var profile in profiles)
                 if (Applies(profile, key.Device))
                     selected[index++] = new ScannerState(profile, key.InputLifetime) { OriginDevice = key.Device };
-            states = new ScannerFrame(selected, identity)
+            DuplicateScanHistory? duplicates = null;
+            if (profiles[0].Duplicates != Configuration.DuplicateScanPolicy.Allow)
             {
-                History = profiles[0].Duplicates == Configuration.DuplicateScanPolicy.Allow ? null :
-                    new DuplicateScanHistory(clock, profiles[0].Duplicates, profiles[0].RepeatWindow)
-            };
+                duplicates = history is null ? new(clock, profiles[0].Duplicates, profiles[0].RepeatWindow) :
+                    history.Get(identity, profiles[0], clock);
+                if (duplicates is null)
+                {
+                    BarcodeValidator.Reject(observed, ref rejected, null, ScanRejectionReason.SessionLimitReached, key.WindowId);
+                    return null;
+                }
+            }
+            states = new ScannerFrame(selected, identity) { History = duplicates };
             _deviceStates.Add(identity, states);
         }
         return states;

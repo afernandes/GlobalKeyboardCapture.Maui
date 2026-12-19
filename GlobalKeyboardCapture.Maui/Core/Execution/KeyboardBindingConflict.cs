@@ -3,6 +3,10 @@
 /// <summary>A potential overlap across handler registrations. Device filters may prevent co-activation.</summary>
 public sealed record KeyboardBindingConflict
 {
+    /// <summary>Canonical first sequence, separated by U+001F, for detailed queries.</summary>
+    public string? FirstSequence { get; init; }
+    /// <summary>Canonical second sequence, separated by U+001F, for detailed queries.</summary>
+    public string? SecondSequence { get; init; }
     /// <summary>Gets the potential relationship between the two commands.</summary>
     public KeyboardConflictKind Kind { get; init; }
     /// <summary>First overlapping binding.</summary>

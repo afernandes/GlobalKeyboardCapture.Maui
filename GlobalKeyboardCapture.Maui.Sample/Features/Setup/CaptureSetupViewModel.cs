@@ -38,11 +38,11 @@ public sealed class CaptureSetupViewModel : BindableObject
     private double _progress;
 
     public CaptureSetupViewModel(IKeyboardShortcutService shortcuts, IKeyboardShortcutProfiles profiles,
-        IKeyboardBindingCatalog catalog, KeyGestureReader reader, ScannerCalibrationService calibration)
+        IKeyboardProfileImport imports, IKeyboardBindingCatalog catalog, KeyGestureReader reader, ScannerCalibrationService calibration)
     {
         _shortcuts = shortcuts;
         Commands = shortcuts.Export().Keys.Order(StringComparer.Ordinal).ToArray();
-        Exchange = new(profiles, () => Selected, profile =>
+        Exchange = new(profiles, imports, catalog, () => Filter?.Invoke(), () => Selected, profile =>
         {
             _saved[Selected] = profile;
             _candidate = null;
@@ -97,6 +97,7 @@ public sealed class CaptureSetupViewModel : BindableObject
 
     internal void Stop()
     {
+        Exchange.Clear();
         Filter = null;
         _operation?.Cancel();
         _candidate = null;

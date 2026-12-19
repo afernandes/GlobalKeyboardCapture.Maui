@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-18
+
+### Added
+
+- Optional reader-wide duplicate history, invalid delimiter replay and final frame rejection events.
+- Per-source sequence progress and session capacity diagnostics.
+- Bounded conflict reports with exact totals, validated calibration profiles and revision-checked JSON import previews.
+- Scanner simulator, contextual import checks and a separate sample health panel.
+
+### Fixed
+
+- Duplicate timing after speculative input, stale progress after reset and attribution of deferred sequence actions.
+- Key phase, repeat and inactive window explanations, descriptor continuity, cancellation precedence and non-breaking space round trips.
+
+### Changed
+
+- Share sequence definitions across isolated sessions, create cursors on demand and reuse the built-in binding index for routing explanations.
+- Compare public API changes against 2.5.0. See the [upgrade guide](docs/capture-26.md).
+
 ## [2.5.0] - 2026-12-18
 
 ### Added
@@ -174,7 +193,8 @@ All notable changes to this project are documented in this file. The format is b
 
 - Initial Windows and Android keyboard capture, hotkey, and barcode-scanner support.
 
-[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.6.0
 [2.5.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.5.0
 [2.4.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.4.0
 [2.3.0]: https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.3.0

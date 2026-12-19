@@ -9,4 +9,8 @@ namespace GlobalKeyboardCapture.Maui.Core.Execution;
 /// <param name="Priority">Registration priority.</param>
 /// <param name="Sequence">Canonical sequence where applicable.</param>
 public sealed record KeyboardBindingCandidate(KeyBinding Binding, KeyboardDeviceFilter Filter, string? Scope,
-    int Priority, string? Sequence);
+    int Priority, string? Sequence)
+{
+    /// <summary>Command identifier of a remappable XAML binding, if present.</summary>
+    public string? ShortcutId { get; init; }
+}

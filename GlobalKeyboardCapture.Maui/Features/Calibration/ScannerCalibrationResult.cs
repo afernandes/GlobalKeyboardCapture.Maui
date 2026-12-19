@@ -112,4 +112,16 @@ public sealed class ScannerCalibrationResult
         result.TerminatorKeys.Add(Terminator);
         return result;
     }
+
+    /// <summary>Applies the original timing limits to the device identified by a successful independent validation.</summary>
+    public BarcodeScannerProfile CreateValidatedProfile(string name, ScannerCalibrationResult validation,
+        KeyboardConnectionPolicy policy = KeyboardConnectionPolicy.RequireSameConnection)
+    {
+        var check = Validate(validation, policy);
+        if (!check.IsValid) throw new InvalidOperationException($"Calibration rejected: {check.FailureReason}.");
+        var profile = CreateSuggestedProfile(name);
+        profile.DeviceId = validation.DeviceId;
+        profile.DeviceDescriptor = validation.Descriptor;
+        return profile;
+    }
 }

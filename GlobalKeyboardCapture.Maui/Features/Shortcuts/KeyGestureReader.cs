@@ -11,11 +11,13 @@ public sealed class KeyGestureReader(IKeyHandlerService service)
     public Task<GestureCaptureResult> CaptureAsync(GestureCaptureOptions? options = null,
         CancellationToken cancellationToken = default)
     {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(new GestureCaptureResult(Core.Execution.GestureCaptureStatus.Canceled));
         options ??= new GestureCaptureOptions();
         if (!Enum.IsDefined(options.ConnectionPolicy)) throw new ArgumentOutOfRangeException(nameof(options));
         var filter = options.Filter;
         var selected = filter?.DeviceId is int id ? (service as Core.Services.KeyHandlerService)?.ConnectedDevice(id) : null;
-        if (filter?.DeviceId is not null && options.ConnectionPolicy == Core.Models.KeyboardConnectionPolicy.RequireSameConnection &&
+        if (filter?.DeviceId is not null && options.ConnectionPolicy != Core.Models.KeyboardConnectionPolicy.FollowDeviceId &&
             selected is null)
             return Task.FromResult(new GestureCaptureResult(Core.Execution.GestureCaptureStatus.Interrupted));
         if (options.ConnectionPolicy == Core.Models.KeyboardConnectionPolicy.AllowMatchingDescriptor &&
@@ -24,7 +26,9 @@ public sealed class KeyGestureReader(IKeyHandlerService service)
             filter = new(null, filter.IsVirtual, filter.IsExternal, selected.Descriptor, filter.Platform) { WindowId = filter.WindowId };
         var session = new GestureCaptureSession(options)
         {
-            Selected = options.ConnectionPolicy == Core.Models.KeyboardConnectionPolicy.RequireSameConnection ? selected : null
+            Selected = options.ConnectionPolicy == Core.Models.KeyboardConnectionPolicy.FollowDeviceId ? null : selected,
+            Registry = (service as Core.Services.KeyHandlerService)?.DeviceRegistry,
+            CanReconnect = selected is not null && filter?.DeviceId is null
         };
         return session.RunAsync(service, filter, options.Exclusive,
             options.Timeout, options.Concurrency, cancellationToken);

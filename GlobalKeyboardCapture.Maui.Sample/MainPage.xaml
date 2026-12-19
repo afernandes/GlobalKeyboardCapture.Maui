@@ -114,6 +114,7 @@
             <local:CaptureHealthView />
 
             <local:CaptureSetupView x:Name="SetupView" BindingContext="{Binding Setup}" />
+            <local:ScannerSimulatorView BindingContext="{Binding Simulator}" />
 
             <Border Padding="16" StrokeShape="RoundRectangle 12">
                 <VerticalStackLayout Spacing="10">

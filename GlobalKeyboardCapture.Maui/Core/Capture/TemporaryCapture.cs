@@ -12,6 +12,7 @@ internal abstract class TemporaryCapture<TResult> : IKeyHandler, IContextualRese
 
     protected abstract TResult End(GestureCaptureStatus reason);
     protected abstract void Observe(KeyEventArgs key);
+    protected virtual void ConfigureScope(CaptureScope scope) { }
 
     protected void Complete(TResult result) => _result.TrySetResult(result);
 
@@ -61,6 +62,7 @@ internal abstract class TemporaryCapture<TResult> : IKeyHandler, IContextualRese
             if (_result.Task.IsCompleted) return await _result.Task.ConfigureAwait(false);
             using var root = filter is null ? service.CreateScope("Temporary", false)
                 : service.CreateScope(filter, "Temporary", false);
+            if (root is CaptureScope builtIn) ConfigureScope(builtIn);
             var scope = exclusive ? root.CreateChildScope("Capture", CaptureScopeMode.Exclusive) : root;
             using var registration = scope.RegisterHandler(this, int.MaxValue);
             if (!service.IsCapturing) ResetInput();

@@ -25,9 +25,10 @@
                     <Editor Text="{Binding Json, Mode=TwoWay}" Placeholder="Paste profile JSON here" HeightRequest="100" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                         <Button Text="Export JSON" Command="{Binding Export}" />
-                        <Button Grid.Column="1" Text="Import JSON" Command="{Binding Import}" />
+                        <Button Grid.Column="1" Text="Preview" Command="{Binding Preview}" />
                     </Grid>
                     <Label Text="{Binding Message}" />
+                    <Button Text="Apply import" Command="{Binding Import}" IsEnabled="{Binding CanImport}" />
                 </VerticalStackLayout>
             </VerticalStackLayout>
             <BoxView HeightRequest="1" Opacity="0.25" />

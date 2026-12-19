@@ -5,6 +5,7 @@ internal sealed class PendingBoundary(ScannerFrame frame, ScanOutcome? outcome, 
 {
     internal ScannerFrame Frame { get; } = frame;
     internal ScanOutcome? Outcome { get; } = outcome;
+    internal long BoundaryTimestamp { get; } = timestamp;
     internal long Timestamp { get; private set; } = timestamp;
     internal ITimer? Timer { get; private set; }
     internal List<(char Value, long Time)>? Lookahead { get; private set; }
@@ -30,6 +31,16 @@ internal sealed class PendingBoundary(ScannerFrame frame, ScanOutcome? outcome, 
         (Lookahead ??= []).Add((value, time));
         Timestamp = time;
         Arm(delay, expire);
+    }
+
+    internal void UpdateLastInput(long timestamp) => Timestamp = timestamp;
+
+    // A longer delimiter failed validation, but another candidate can still extend it.
+    internal void InheritSuffix(PendingBoundary previous, char value, long time)
+    {
+        Lookahead = previous.Lookahead ?? [];
+        Lookahead.Add((value, time));
+        Timestamp = time;
     }
 
     internal bool Due()

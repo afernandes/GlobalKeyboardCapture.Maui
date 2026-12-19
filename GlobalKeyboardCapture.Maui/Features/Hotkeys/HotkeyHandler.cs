@@ -64,6 +64,17 @@ public sealed class HotkeyHandler : IKeyHandler, IContextualResettableKeyHandler
     private readonly object _hotkeysLock = new();
     private long _nextRegistrationId;
     private long _bindingVersion;
+    private string? _shortcutId;
+    internal string? ShortcutId
+    {
+        get => _shortcutId;
+        set
+        {
+            if (_shortcutId == value) return;
+            _shortcutId = value;
+            Interlocked.Increment(ref _bindingVersion);
+        }
+    }
     internal long BindingVersion => Interlocked.Read(ref _bindingVersion);
 
     /// <summary>
@@ -337,7 +348,7 @@ public sealed class HotkeyHandler : IKeyHandler, IContextualResettableKeyHandler
     public bool ShouldHandle(KeyEventArgs key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        return key.EventType == KeyboardEventType.KeyDown;
+        return Core.Services.KeyboardEventEligibility.Hotkey(key);
     }
 
     private static KeyGesture ParseGesture(string value, string parameterName)

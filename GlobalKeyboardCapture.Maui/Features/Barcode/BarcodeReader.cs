@@ -16,6 +16,10 @@ public sealed class BarcodeReader
     private readonly IKeyboardCaptureScope? _scope;
     private readonly KeyboardDeviceFilter _filter;
     private int _busy;
+    private readonly ReaderScanHistory? _history;
+
+    /// <summary>Forgets retained codes for every origin of this reader when reader history is enabled.</summary>
+    public void ClearDuplicateHistory() => _history?.Clear();
 
     /// <summary>Optional content-free progress for the current operation.</summary>
     public event EventHandler<ScannerProgress>? ProgressChanged;
@@ -35,6 +39,8 @@ public sealed class BarcodeReader
         if (scope is CaptureScope builtIn && !ReferenceEquals(builtIn.Owner, service))
             throw new ArgumentException("The scope belongs to another capture service.", nameof(scope));
         _profiles = profiles;
+        if (profiles[0].HistoryLifetime == DuplicateHistoryLifetime.Reader &&
+            profiles[0].Duplicates != DuplicateScanPolicy.Allow) _history = new();
         _devices = devices;
         _scope = scope;
         _filter = filter ?? new KeyboardDeviceFilter();
@@ -63,7 +69,7 @@ public sealed class BarcodeReader
             throw new InvalidOperationException("A scanner read is already active.");
         try
         {
-            using var session = new BarcodeReadSession(_profiles, capacity, single, _scope, _filter, _devices);
+            using var session = new BarcodeReadSession(_profiles, capacity, single, _scope, _filter, _devices, _history);
             if (ProgressChanged is { } progress) session.Observe(progress);
             using var canceled = cancellationToken.Register(() => session.End(BarcodeReadStatus.Canceled));
             using var expired = deadline.Register(() => session.End(BarcodeReadStatus.Timeout));

@@ -30,8 +30,10 @@ public static class ServiceCollectionExtensions
         var shortcuts = new KeyboardShortcutService(options.Shortcuts);
         services.AddSingleton<IKeyboardShortcutService>(shortcuts);
         services.AddSingleton<IKeyboardShortcutProfiles>(shortcuts);
+        services.AddSingleton<IKeyboardProfileImport>(shortcuts);
         services.AddSingleton<IKeyboardHealthDetails>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardHealth>(provider => provider.GetRequiredService<KeyHandlerService>());
+        services.AddSingleton<IKeyboardConflictQueries>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardRouting>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton<IKeyboardBindingCatalog>(provider => provider.GetRequiredService<KeyHandlerService>());
         services.AddSingleton(provider => new KeyboardHandlerFactory(

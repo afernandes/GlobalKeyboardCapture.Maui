@@ -14,5 +14,5 @@ internal sealed class SequenceSession
     internal SequenceSession() => Overlap = new(Entries);
 
     internal void Copy(SequenceRegistration item) =>
-        Entries[item.Key] = new(item.Id, item.Key, item.Sequence, item.Action, item.Timeout) { Session = this };
+        Entries[item.Key] = new(item.Definition) { Session = this };
 }

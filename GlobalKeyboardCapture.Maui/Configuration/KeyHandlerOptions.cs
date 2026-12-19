@@ -21,6 +21,12 @@ public class KeyHandlerOptions
     /// <summary>Exclusive repeat window. Applies per handler, source connection and profile.</summary>
     public TimeSpan DuplicateScanWindow { get; set; } = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>Choose whether separate operations on one reader share the duplicate history.</summary>
+    public DuplicateHistoryLifetime DuplicateHistoryLifetime { get; set; }
+
+    /// <summary>Choose how to handle an invalid extension of a valid short delimiter.</summary>
+    public InvalidExtensionPolicy InvalidExtensionPolicy { get; set; }
+
     /// <summary>Determines how scanner profiles compete for an input frame.</summary>
     public ScannerMatchPolicy ScannerMatchPolicy { get; set; }
 

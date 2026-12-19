@@ -12,10 +12,28 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
 {
     /// <summary>Gets or initializes the UI scheduler and callback error reporter.</summary>
     public KeyboardActionDispatcher Execution { get; init; } = new();
-    private long _inputGeneration;
+    private readonly SequenceActionDispatcher _actions;
+    private Dictionary<KeyGesture, SequenceRegistration[]>? _starts;
+    private long _refused;
+    internal event Action? SessionRefused;
+
+    /// <summary>Number of rejected starts while all 64 isolated sessions were busy.</summary>
+    public long RejectedSessionRequests => Interlocked.Read(ref _refused);
+
+    /// <summary>Number of sessions with partial or pending input.</summary>
+    public int ActiveSessionCount
+    {
+        get
+        {
+            lock (_lockObject)
+                return Isolation == SequenceIsolationMode.ResetOnSourceChange ?
+                    (_sequences.Values.Any(HasProgress) ? 1 : 0) :
+                    _sessions.Values.Count(item => item.Entries.Values.Any(HasProgress));
+        }
+    }
     private readonly SequenceSession _default = new();
     private readonly InputSessionRegistry<SequenceSession> _sessions = new(ClearSession);
-    private readonly HashSet<SequenceInvocation> _queued = [];
+
 
     /// <summary>Controls sequence progress isolation. Up to 64 active independent sessions are retained.</summary>
     public SequenceIsolationMode Isolation { get; init; }
@@ -28,7 +46,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         session.Lifetime = default;
     }
 
-    private SequenceSession? Resolve(KeyEventArgs key)
+    private SequenceSession? Resolve(KeyEventArgs key, KeyGesture gesture)
     {
         if (Isolation == SequenceIsolationMode.ResetOnSourceChange) return _default;
         var source = KeyboardSourceId.From(key);
@@ -38,17 +56,30 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
             SequenceIsolationMode.PerDevice when source.Id.HasValue => source with { Window = 0 },
             _ => source
         };
-        if (_sessions.TryGetValue(id, out var existing)) return existing;
-        if (_sessions.Full)
+        _starts ??= _sequences.Values.GroupBy(item => item.Sequence[0])
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        _starts.TryGetValue(gesture, out var starts);
+        if (!_sessions.TryGetValue(id, out var session))
         {
-            foreach (var pair in _sessions)
-                if (pair.Value.Lifetime.IsCancellationRequested || !pair.Value.Entries.Values.Any(HasProgress))
-                    _sessions.Remove(pair.Key);
-            if (_sessions.Full) return null;
+            if (starts is null) return null;
+            if (_sessions.Full)
+            {
+                foreach (var pair in _sessions)
+                    if (pair.Value.Lifetime.IsCancellationRequested || !pair.Value.Entries.Values.Any(HasProgress))
+                        _sessions.Remove(pair.Key);
+                if (_sessions.Full)
+                {
+                    Interlocked.Increment(ref _refused);
+                    SessionRefused?.Invoke();
+                    return null;
+                }
+            }
+            session = new SequenceSession();
+            _sessions.Add(id, session);
         }
-        var session = new SequenceSession();
-        foreach (var entry in _sequences.Values) session.Copy(entry);
-        _sessions.Add(id, session);
+        if (starts is not null)
+            foreach (var item in starts)
+                if (!session.Entries.ContainsKey(item.Key)) session.Copy(item);
         return session;
     }
 
@@ -57,7 +88,14 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         bool changed = false;
         lock (_lockObject)
         {
-            _queued.RemoveWhere(item => item.Matches(context.Matches));
+            _actions.Cancel(context.Matches);
+            foreach (var session in _sessions.Values)
+                foreach (var item in session.Entries.Values)
+                    if (item.Pending?.Matches(context.Matches) == true)
+                    {
+                        ClearProgress(item);
+                        changed = true;
+                    }
             bool Matches(SequenceSession session)
             {
                 if (session.Source is null) return false;
@@ -74,7 +112,22 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
             {
                 if (!Matches(pair.Value)) continue;
                 changed |= pair.Value.Entries.Values.Any(HasProgress);
-                _sessions.Remove(pair.Key);
+                if (!pair.Value.Entries.Values.Any(item => item.IsCompletionPending))
+                {
+                    _sessions.Remove(pair.Key);
+                    continue;
+                }
+                // A shared device/window may still have a deferred action from another origin.
+                foreach (var item in pair.Value.Entries.Values)
+                {
+                    item.PartialGeneration++;
+                    item.PartialTimer?.Dispose();
+                    item.PartialTimer = null;
+                    item.Progress = 0;
+                }
+                pair.Value.Source = null;
+                pair.Value.Lifetime = default;
+                pair.Value.Origin = default;
             }
         }
         if (changed) RaiseProgressChanged();
@@ -85,8 +138,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
     {
         lock (_lockObject)
         {
-            _inputGeneration++;
-            _queued.Clear();
+            _actions.Clear();
             _sessions.Clear();
             ClearSession(_default);
         }
@@ -133,7 +185,8 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         if (!Enum.IsDefined(overlapPolicy))
             throw new ArgumentOutOfRangeException(nameof(overlapPolicy));
         _overlapPolicy = overlapPolicy;
-        _overlap = new SequenceOverlapResolver(_sequences);
+        _overlap = _default.Overlap;
+        _actions = new(_lockObject);
     }
 
     /// <summary>Occurs after sequence progress changes. Subscribers run outside the state lock.</summary>
@@ -190,17 +243,17 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
                 ClearProgress(previous);
             }
 
-            var registration = new SequenceRegistration(
+            var registration = new SequenceRegistration(new SequenceDefinition(
                 ++_nextRegistrationId,
                 key,
                 gestures,
                 action,
-                effectiveTimeout);
+                effectiveTimeout));
             _sequences[key] = registration;
+            _starts = null;
             Interlocked.Increment(ref _bindingVersion);
             progressChanged |= RemoveFromSessions(key);
-            foreach (var session in _sessions.Values)
-                session.Copy(registration);
+
             token = new SequenceRegistrationToken(this, key, registration.Id);
         }
 
@@ -238,6 +291,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
                 progressChanged = HasProgress(registration);
                 ClearProgress(registration);
                 progressChanged |= RemoveFromSessions(key);
+                _starts = null;
                 Interlocked.Increment(ref _bindingVersion);
             }
         }
@@ -254,16 +308,16 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         lock (_lockObject)
         {
             ThrowIfDisposed();
-            _inputGeneration++;
             foreach (var registration in _sequences.Values)
             {
                 progressChanged |= HasProgress(registration);
                 ClearProgress(registration);
             }
-            _queued.Clear();
+            _actions.Clear();
             progressChanged |= _sessions.Values.Any(session => session.Entries.Values.Any(HasProgress));
             _sessions.Clear();
             _sequences.Clear();
+            _starts = null;
             Interlocked.Increment(ref _bindingVersion);
         }
 
@@ -279,8 +333,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         lock (_lockObject)
         {
             ThrowIfDisposed();
-            _inputGeneration++;
-            _queued.Clear();
+            _actions.Clear();
             changed = _sessions.Values.Any(session => session.Entries.Values.Any(HasProgress));
             _sessions.Clear();
             foreach (var registration in _sequences.Values)
@@ -309,7 +362,8 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         {
             ThrowIfDisposed();
             var items = _sessions.Values.Count == 0 ? _sequences.Values.AsEnumerable() :
-                _sessions.Values.SelectMany(session => session.Entries.Values);
+                _sessions.Values.SelectMany(session => _sequences.Values.Select(item =>
+                    session.Entries.GetValueOrDefault(item.Key, item)));
             var snapshot = new KeySequenceProgress[Math.Max(1, _sessions.Values.Count) * _sequences.Count];
             var index = 0;
             foreach (var registration in items)
@@ -327,11 +381,42 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         }
     }
 
+    /// <summary>Returns per-origin progress. By default only active cursors are included.</summary>
+    public IReadOnlyList<SequenceSourceProgress> GetProgress(KeyboardDeviceFilter? filter = null, bool activeOnly = true)
+    {
+        lock (_lockObject)
+        {
+            ThrowIfDisposed();
+            var result = new List<SequenceSourceProgress>();
+            void Collect(SequenceSession session)
+            {
+                foreach (var item in session.Entries.Values)
+                {
+                    if (activeOnly && !HasProgress(item)) continue;
+                    var origin = item.Pending?.Origin ?? session.Origin;
+                    if (filter is not null)
+                    {
+                        var key = new KeyEventArgs();
+                        origin.Restore(key);
+                        if (!filter.Matches(key)) continue;
+                    }
+                    result.Add(new(new(string.Join(", ", item.Sequence),
+                        item.IsCompletionPending ? item.Sequence.Length : item.Progress,
+                        item.Sequence.Length, item.IsCompletionPending, item.Timeout),
+                        origin.Platform, origin.Window, origin.Device?.Id, origin.Device?.ConnectionId ?? 0));
+                }
+            }
+            if (Isolation == SequenceIsolationMode.ResetOnSourceChange) Collect(_default);
+            else foreach (var session in _sessions.Values) Collect(session);
+            return result;
+        }
+    }
+
     /// <inheritdoc />
     public bool ShouldHandle(KeyEventArgs key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        if (key.EventType != KeyboardEventType.KeyDown || key.IsRepeat)
+        if (!KeyboardEventEligibility.Sequence(key))
             return false;
 
         lock (_lockObject)
@@ -343,23 +428,20 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
     {
         ArgumentNullException.ThrowIfNull(key);
         ThrowIfDisposed();
-        if (key.EventType != KeyboardEventType.KeyDown
-            || key.IsRepeat
+        if (!KeyboardEventEligibility.Sequence(key)
             || !KeyGesture.TryFromEvent(key, out var gesture))
         {
             return;
         }
 
         var timestamp = _timeProvider.GetTimestamp();
-        List<SequenceRegistration>? completedActions = null;
+        List<SequenceInvocation>? completedActions = null;
         List<SequenceRegistration>? completedRegistrations = null;
         var progressChanged = false;
-        long inputGeneration;
-        SequenceInvocation? invocation = null;
         lock (_lockObject)
         {
             ThrowIfDisposed();
-            var session = Resolve(key);
+            var session = Resolve(key, gesture);
             if (session is null) return;
             var source = KeyboardSourceId.From(key);
             if (session.Lifetime.IsCancellationRequested ||
@@ -371,7 +453,6 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
             session.Lifetime = key.InputLifetime;
             session.Source = source;
             session.Origin = KeyboardInputOrigin.From(key);
-            inputGeneration = _inputGeneration;
             foreach (var registration in session.Entries.Values)
             {
                 var previousProgress = registration.Progress;
@@ -388,6 +469,8 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
 
             if (completedRegistrations is not null)
             {
+                if (completedRegistrations.Count > 1)
+                    completedRegistrations.Sort(static (left, right) => left.Id.CompareTo(right.Id));
                 foreach (var completed in completedRegistrations)
                 {
                     completed.Progress = completed.Failure[^1];
@@ -400,13 +483,13 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
                     if (_overlapPolicy == SequenceOverlapPolicy.PreferLongest
                         && session.Overlap.HasActiveLongerCandidate(completed))
                     {
-                        SetPendingCompletion(completed);
+                        SetPendingCompletion(completed, session);
                         progressChanged = true;
                         continue;
                     }
 
                     completedActions ??= [];
-                    completedActions.Add(completed);
+                    completedActions.Add(new(completed, session.Origin, session.Lifetime));
                 }
             }
 
@@ -421,11 +504,8 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
                     progressChanged = true;
                 }
             }
-            if (completedActions is { Count: > 0 })
-            {
-                invocation = new(session.Origin, completedActions.Count);
-                _queued.Add(invocation);
-            }
+            if (completedActions is not null)
+                foreach (var item in completedActions) _actions.Enqueue(item);
         }
 
         if (progressChanged)
@@ -436,16 +516,16 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
             foreach (var action in completedActions)
             {
                 // Resolving a previously deferred prefix must not consume an unrelated key.
-                if (DispatchAction(action, inputGeneration, key.InputLifetime, invocation!) && completedRegistrations?.Contains(action) == true)
+                if (_actions.Dispatch(action, Execution, IsCurrent) && completedRegistrations?.Contains(action.Registration) == true)
                     key.Handled = true;
             }
         }
     }
 
-    private void SetPendingCompletion(SequenceRegistration registration)
+    private void SetPendingCompletion(SequenceRegistration registration, SequenceSession session)
     {
         registration.PendingTimer?.Dispose();
-        registration.IsCompletionPending = true;
+        registration.Pending = new(registration, session.Origin, session.Lifetime);
         var state = new PendingCompletionState(this, registration, ++registration.TimerGeneration);
         registration.PendingTimer = _timeProvider.CreateTimer(
             static timerState =>
@@ -460,12 +540,9 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
 
     private void CompletePendingAfterTimeout(SequenceRegistration registration, long generation)
     {
-        SequenceRegistration? action = null;
         ITimer? elapsedTimer = null;
         var changed = false;
-        CancellationToken lifetime;
         SequenceInvocation invocation;
-        long inputGeneration;
         lock (_lockObject)
         {
             var session = registration.Session ?? _default;
@@ -478,14 +555,11 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
                 return;
             }
 
-            lifetime = session.Lifetime;
-            invocation = new(session.Origin, 1);
-            _queued.Add(invocation);
-            current.IsCompletionPending = false;
+            invocation = current.Pending!;
+            _actions.Enqueue(invocation);
+            current.Pending = null;
             elapsedTimer = current.PendingTimer;
             current.PendingTimer = null;
-            action = current;
-            inputGeneration = _inputGeneration;
             changed = true;
 
             foreach (var candidate in session.Entries.Values)
@@ -500,7 +574,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         elapsedTimer?.Dispose();
         if (changed)
             RaiseProgressChanged();
-        DispatchAction(action, inputGeneration, lifetime, invocation);
+        _actions.Dispatch(invocation, Execution, IsCurrent);
     }
 
     private bool CancelPendingPrefixes(SequenceSession session, IReadOnlyList<KeyGesture> completedSequence)
@@ -522,13 +596,13 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
 
     private static void TakePendingCompletion(
         SequenceRegistration registration,
-        ref List<SequenceRegistration>? completedActions)
+        ref List<SequenceInvocation>? completedActions)
     {
-        registration.IsCompletionPending = false;
+        completedActions ??= [];
+        completedActions.Add(registration.Pending!);
+        registration.Pending = null;
         registration.PendingTimer?.Dispose();
         registration.PendingTimer = null;
-        completedActions ??= [];
-        completedActions.Add(registration);
     }
 
     private static bool HasProgress(SequenceRegistration registration) =>
@@ -540,7 +614,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         registration.PartialTimer?.Dispose();
         registration.PartialTimer = null;
         registration.Progress = 0;
-        registration.IsCompletionPending = false;
+        registration.Pending = null;
         registration.PendingTimer?.Dispose();
         registration.PendingTimer = null;
     }
@@ -558,20 +632,8 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
         }, "SequenceProgress");
     }
 
-    private bool DispatchAction(SequenceRegistration registration, long generation, CancellationToken lifetime, SequenceInvocation invocation)
-    {
-        bool Release()
-        {
-            if (!_queued.Contains(invocation)) return false;
-            if (--invocation.Remaining == 0) _queued.Remove(invocation);
-            return true;
-        }
-        return Execution.Dispatch(registration.Action, "SequenceAction", () =>
-        {
-            lock (_lockObject) return Release() && !lifetime.IsCancellationRequested && !_isDisposed && generation == _inputGeneration
-                && _sequences.TryGetValue(registration.Key, out var current) && current.Id == registration.Id;
-        }, () => { lock (_lockObject) Release(); });
-    }
+    private bool IsCurrent(SequenceRegistration registration) =>
+        !_isDisposed && _sequences.TryGetValue(registration.Key, out var current) && current.Id == registration.Id;
 
     private void SchedulePartialExpiry(SequenceRegistration registration)
     {
@@ -612,6 +674,7 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
                 ClearProgress(current);
                 _sequences.Remove(key);
                 progressChanged |= RemoveFromSessions(key);
+                _starts = null;
                 Interlocked.Increment(ref _bindingVersion);
             }
         }
@@ -645,9 +708,10 @@ public sealed class KeySequenceHandler : IKeyHandler, IDisposable, IContextualRe
                 return;
             foreach (var registration in _sequences.Values)
                 ClearProgress(registration);
-            _queued.Clear();
+            _actions.Clear();
             _sessions.Clear();
             _sequences.Clear();
+            _starts = null;
             Interlocked.Increment(ref _bindingVersion);
             _isDisposed = true;
         }

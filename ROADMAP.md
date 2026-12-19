@@ -1,5 +1,42 @@
 # GlobalKeyboardCapture.Maui — plano de evolução
 
+## Versão 2.6.0 em desenvolvimento
+
+[Guia de atualização](docs/capture-26.md) · [Homologação física](docs/hardware-matrix.md)
+
+| Item | Prioridade | Entrega | Referência |
+|---|---|---|---|
+| 1 | P0 | Fixar o instante da fronteira aceita | PendingBoundary |
+| 2 | P0 | Preservar a origem de cada ação adiada | SequenceInvocation |
+| 3 | P0 | Vincular ações à janela correta | SequenceActionDispatcher |
+| 4 | P1 | Definir a extensão longa inválida | InvalidExtensionPolicy |
+| 5 | P1 | Invalidar progresso antigo | BarcodeHandler |
+| 6 | P1 | Separar rejeição de candidato e de leitura | FrameRejected |
+| 7 | P1 | Corrigir Explain para a fase da tecla | KeyboardEventEligibility |
+| 8 | P1 | Reconhecer janela inativa em Explain | KeyboardCatalogQueries |
+| 9 | P1 | Uniformizar a comparação de descritores | KeyboardDeviceRegistry |
+| 10 | P1 | Manter a seleção do dispositivo conectado | GestureCaptureSession |
+| 11 | P1 | Vincular a sugestão à conexão validada | CreateValidatedProfile |
+| 12 | P1 | Unificar a precedência do cancelamento | KeyGestureReader |
+| 13 | P1 | Garantir ida e volta dos gestos em JSON | KeyboardShortcutJson |
+| 14 | P1 | Validar importações no exemplo | ProfileExchangeViewModel |
+| 15 | P1 | Diferenciar sequências irmãs de prefixos estritos | KeyboardBindingInspector |
+| 16 | P1 | Compartilhar definições imutáveis de sequência | SequenceDefinition |
+| 17 | P1 | Alocar estado apenas quando houver correspondência | KeySequenceHandler |
+| 18 | P1 | Adicionar consulta limitada de conflitos | IKeyboardConflictQueries |
+| 19 | P2 | Reutilizar o índice de vínculos em Explain | KeyboardBindingIndex |
+| 20 | P2 | Separar consulta e ciclo de vida no serviço | KeyboardCatalogQueries |
+| 21 | P2 | Separar reconhecimento e execução de sequências | SequenceMatcher |
+| 22 | P2 | Explicitar a duração do histórico de duplicatas | DuplicateHistoryLifetime |
+| 23 | P2 | Oferecer progresso por origem | SequenceSourceProgress |
+| 24 | P2 | Expor saturação de sessões | KeyboardHealthDetails |
+| 25 | P2 | Oferecer prévia de importação de perfil | IKeyboardProfileImport |
+| 26 | P2 | Criar simulador de leitura no exemplo | ScannerSimulatorView |
+| 27 | P2 | Separar painéis e estado do exemplo | CaptureHealthViewModel |
+| 28 | P1 | Converter os casos em regressões permanentes | Capture260RegressionTests |
+| 29 | P1 | Ampliar a matriz de desempenho | SequenceScalingBenchmarks |
+| 30 | P1 | Validar compatibilidade e experiência de atualização | ApiCompatibility.props |
+
 ## Versão 2.5.0 publicada
 
 O [guia da versão](docs/capture-25.md) detalha os padrões e as opções de migração.

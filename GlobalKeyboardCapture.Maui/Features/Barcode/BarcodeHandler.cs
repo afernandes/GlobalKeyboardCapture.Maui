@@ -24,6 +24,7 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
 
     void IContextualResettableKeyHandler.ResetInput(KeyboardInputContext context)
     {
+        if (context.Reason == InputResetReason.Suspension) _history?.Clear();
         InterruptMatching(context.Matches);
         if (context.Reason is not (InputResetReason.RouteChanged or InputResetReason.FocusChanged or InputResetReason.DeviceDisconnected)) OnReset?.Invoke();
     }
@@ -31,7 +32,11 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
     private void InterruptMatching(Func<KeyEventArgs, bool> matches)
     {
         List<ScannerProgress>? interrupted = ProgressChanged is null ? null : [];
-        lock (_stateLock) _sessions.RemoveMatching(matches, interrupted);
+        lock (_stateLock)
+        {
+            _generation++;
+            _sessions.RemoveMatching(matches, interrupted);
+        }
         if (interrupted is not null)
             foreach (var item in interrupted) Report(item);
     }
@@ -49,6 +54,11 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
     private readonly ProfileSnapshot[] _profiles;
     private readonly object _stateLock = new();
     private bool _recognizing;
+    private long _generation;
+    private readonly ReaderScanHistory? _history;
+
+    /// <summary>Reports a final rejected frame once, excluding failed alternatives of a successful scan.</summary>
+    public event EventHandler<ScanRejection>? FrameRejected;
 
     private void BeginRecognition()
     {
@@ -79,11 +89,12 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
     {
     }
 
-    internal BarcodeHandler(ProfileSnapshot[] profiles, TimeProvider? timeProvider, bool singleOutcome = false)
+    internal BarcodeHandler(ProfileSnapshot[] profiles, TimeProvider? timeProvider, bool singleOutcome = false, ReaderScanHistory? history = null)
     {
         _profiles = profiles;
         var clock = timeProvider ?? TimeProvider.System;
-        _sessions = new BarcodeSessionRegistry(profiles, clock);
+        _history = history;
+        _sessions = new BarcodeSessionRegistry(profiles, clock, history);
         _recognizer = new BarcodeRecognizer(clock, _sessions, new ScannerProfileArbitrator(profiles[0].Policy, clock, Expire), singleOutcome);
     }
 
@@ -119,10 +130,11 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
             BeginRecognition();
             try
             {
-                batch = _recognizer.Process(key, ScanRejected is not null || FrameObserved is not null || ProgressChanged is not null, ProgressChanged is not null);
+                batch = _recognizer.Process(key, ScanRejected is not null || FrameRejected is not null || FrameObserved is not null || ProgressChanged is not null, ProgressChanged is not null);
             }
             finally { _recognizing = false; }
             if (batch.Accepted) key.Handled = true;
+            batch.Generation = _generation;
             if (!BeginPublish(batch)) return;
         }
         Drain(batch);
@@ -143,10 +155,11 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
             BeginRecognition();
             try
             {
-                _recognizer.Expire(pending, ScanRejected is not null || FrameObserved is not null || ProgressChanged is not null, ref batch);
+                _recognizer.Expire(pending, ScanRejected is not null || FrameRejected is not null || FrameObserved is not null || ProgressChanged is not null, ref batch);
                 if (ProgressChanged is not null) batch.Progress = pending.Frame.Progress();
             }
             finally { _recognizing = false; }
+            batch.Generation = _generation;
             if (!BeginPublish(batch)) return;
         }
         Drain(batch);
@@ -191,8 +204,14 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
             }
             else if (batch[i].Rejection is { } rejection)
             {
-                FrameObserved?.Invoke(rejection.Reason);
-                if (ProgressChanged is not null)
+                if (!batch[i].CandidateOnly)
+                {
+                    FrameObserved?.Invoke(rejection.Reason);
+                    if (FrameRejected is { } final)
+                        foreach (EventHandler<ScanRejection> observer in final.GetInvocationList())
+                            Execution.Invoke(() => observer(this, rejection), "FrameRejected");
+                }
+                if (!batch[i].CandidateOnly && ProgressChanged is not null)
                     Report(new(rejection.Reason == ScanRejectionReason.Timeout ? ScannerStage.Expired : ScannerStage.Rejected,
                         0, null, rejection.WindowId));
                 if (ScanRejected is not { } observers) continue;
@@ -200,7 +219,7 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
                     Execution.Invoke(() => observer(this, rejection), "ScanRejected");
             }
         }
-        if (batch.Progress is { } progress) Report(progress);
+        if (batch.Generation == Volatile.Read(ref _generation) && batch.Progress is { } progress) Report(progress);
     }
 
     private void OnScanCompleted(BarcodeScanResult result)
@@ -216,6 +235,7 @@ public sealed class BarcodeHandler : IKeyHandler, IDisposable, IContextualResett
     private void ResetAll()
     {
         _sessions.Clear();
+        _generation++;
         _notifications?.Clear();
     }
 

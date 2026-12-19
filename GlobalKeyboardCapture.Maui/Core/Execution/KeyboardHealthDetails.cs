@@ -7,4 +7,10 @@
 /// <param name="QueueCapacity">Configured capacity per asynchronous handler.</param>
 public sealed record KeyboardHealthDetails(KeyboardHealthSnapshot Summary,
     IReadOnlyDictionary<ScanRejectionReason, long> Rejections,
-    IReadOnlyDictionary<InputResetReason, long> Interruptions, int QueueCapacity);
+    IReadOnlyDictionary<InputResetReason, long> Interruptions, int QueueCapacity)
+{
+    /// <summary>Rejected starts when all isolated sequence sessions were occupied.</summary>
+    public long RejectedSequenceSessions { get; init; }
+    /// <summary>Rejected scanner starts caused by capacity limits.</summary>
+    public long RejectedScannerSessions => Rejections.GetValueOrDefault(ScanRejectionReason.SessionLimitReached);
+}

@@ -2,7 +2,9 @@
 
 English | [Español](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/main/README.es-ES.md)
 
-> **New in 2.5.0** — [Validate GTIN, flag repeated scans, isolate sequences and exchange shortcut profiles as JSON](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.5.0/docs/capture-25.md). Inspect routing decisions and see rejection counts by cause.
+> **New in 2.6.0** — [Preview profile changes, inspect conflicts in pages and simulate scanner input](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.6.0/docs/capture-26.md).
+
+> **Introduced in 2.5.0** — [Validate GTIN, flag repeated scans, isolate sequences and exchange shortcut profiles as JSON](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.5.0/docs/capture-25.md). Inspect routing decisions and see rejection counts by cause.
 
 > **Introduced in 2.4.0** — [Scanner arbitration, user profiles, calibration and capture health](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.4.0/docs/capture-24.md). Try the shortcut editor and calibration wizard in the sample.
 

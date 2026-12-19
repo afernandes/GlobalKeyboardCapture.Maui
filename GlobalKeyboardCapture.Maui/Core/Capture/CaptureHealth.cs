@@ -6,6 +6,9 @@ namespace GlobalKeyboardCapture.Maui.Core.Services;
 internal sealed class CaptureHealth
 {
     private readonly Dictionary<BarcodeHandler, int> _subscriptions = [];
+    private readonly Dictionary<KeySequenceHandler, int> _sequences = [];
+    private long _sequenceRefusals;
+    private void SequenceRefused() => Interlocked.Increment(ref _sequenceRefusals);
     private readonly long[] _rejections = new long[Enum.GetValues<ScanRejectionReason>().Length];
     private readonly long[] _interruptions = new long[Enum.GetValues<InputResetReason>().Length];
 
@@ -13,7 +16,8 @@ internal sealed class CaptureHealth
 
     internal KeyboardHealthDetails Details(KeyboardHealthSnapshot summary, int capacity) => new(summary,
         Enum.GetValues<ScanRejectionReason>().ToDictionary(reason => reason, reason => Interlocked.Read(ref _rejections[(int)reason])),
-        Enum.GetValues<InputResetReason>().ToDictionary(reason => reason, reason => Interlocked.Read(ref _interruptions[(int)reason])), capacity);
+        Enum.GetValues<InputResetReason>().ToDictionary(reason => reason, reason => Interlocked.Read(ref _interruptions[(int)reason])), capacity)
+    { RejectedSequenceSessions = Interlocked.Read(ref _sequenceRefusals) };
 
     private long _dropped;
     private long _rejected;
@@ -26,6 +30,18 @@ internal sealed class CaptureHealth
 
     internal void Track(HandlerRegistration entry, int delta)
     {
+        if (entry.Handler is KeySequenceHandler sequences)
+        {
+            var count = _sequences.GetValueOrDefault(sequences);
+            if (count == 0 && delta > 0) sequences.SessionRefused += SequenceRefused;
+            if (count + delta == 0)
+            {
+                _sequences.Remove(sequences);
+                sequences.SessionRefused -= SequenceRefused;
+            }
+            else _sequences[sequences] = count + delta;
+            return;
+        }
         if (entry.Handler is not BarcodeHandler scanner) return;
         var previous = _subscriptions.GetValueOrDefault(scanner);
         if (previous == 0 && delta > 0) scanner.FrameObserved += Observe;
