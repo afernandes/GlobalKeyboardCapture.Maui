@@ -23,6 +23,7 @@ namespace GlobalKeyboardCapture.Maui.Sample
 #endif
 
             builder.Services.AddTransient<CaptureSetupViewModel>();
+            builder.Services.AddTransient<CaptureHealthViewModel>();
             builder.Services.AddTransient<DashboardViewModel>();
             builder.Services.AddTransient<MainPage>();
 

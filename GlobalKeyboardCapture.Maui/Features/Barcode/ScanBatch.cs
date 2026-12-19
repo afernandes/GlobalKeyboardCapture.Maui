@@ -6,6 +6,7 @@ namespace GlobalKeyboardCapture.Maui.Handlers;
 // Keep the common single-frame path allocation-free beyond the result itself.
 internal struct ScanBatch
 {
+    internal long Generation { get; set; }
     internal ScannerProgress? Progress { get; set; }
     private ScanOutcome _first;
     private List<ScanOutcome>? _rest;
@@ -25,10 +26,11 @@ internal struct ScanBatch
 
     internal void Add(ScanRejection rejection) => Append(new(null, rejection));
 
-    internal void AddRejections(List<ScanRejection>? rejections)
+    internal void AddRejections(List<ScanRejection>? rejections, bool hasWinner = false, bool group = false)
     {
         if (rejections is null) return;
-        foreach (var rejection in rejections) Add(rejection);
+        for (var i = 0; i < rejections.Count; i++)
+            Append(new(null, rejections[i], group && (hasWinner || i != 0)));
     }
 
     private void Append(ScanOutcome item)

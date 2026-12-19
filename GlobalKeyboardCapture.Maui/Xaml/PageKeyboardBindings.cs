@@ -151,7 +151,7 @@ internal sealed class PageKeyboardBindings : ObservableCollection<KeyboardBindin
             current = new PageShortcut(handler, token, item.Priority, filter?.WindowId);
             _active.Add(item, current);
         }
-        current.Update(gesture, command, item.CommandParameter);
+        current.Update(gesture, command, item.CommandParameter, item.ShortcutId);
     }
 
     private void Forget(KeyboardBinding item)

@@ -18,5 +18,7 @@ public enum GestureCaptureStatus
     /// <summary>A competing request already owns the requested input.</summary>
     Busy,
     /// <summary>A context change interrupted the current sample.</summary>
-    Interrupted
+    Interrupted,
+    /// <summary>Multiple connected devices match the requested reconnection descriptor.</summary>
+    AmbiguousDevice
 }

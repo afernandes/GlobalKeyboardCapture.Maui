@@ -22,10 +22,12 @@ internal sealed class CaptureScope : IKeyboardCaptureScope
         return false;
     }
 
+    internal Func<KeyEventArgs, bool>? ConnectionMatches { get; set; }
+
     internal bool Matches(KeyEventArgs key)
     {
         for (var current = this; current is not null; current = current.Parent)
-            if (current.DeviceFilter?.Matches(key) == false) return false;
+            if (current.DeviceFilter?.Matches(key) == false || current.ConnectionMatches?.Invoke(key) == false) return false;
         return true;
     }
 

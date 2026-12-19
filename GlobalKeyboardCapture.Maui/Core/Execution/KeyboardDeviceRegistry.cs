@@ -18,7 +18,7 @@ internal sealed class KeyboardDeviceRegistry : IKeyboardDeviceService
     internal void Update(KeyboardDeviceInfo device)
     {
         var previous = Find(device.Id);
-        if (previous is not null && previous.Descriptor != device.Descriptor)
+        if (previous is not null && !StringComparer.OrdinalIgnoreCase.Equals(previous.Descriptor, device.Descriptor))
         {
             Remove(device.Id);
             previous = null;

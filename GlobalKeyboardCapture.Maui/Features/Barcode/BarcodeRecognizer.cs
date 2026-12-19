@@ -15,7 +15,7 @@ internal sealed class BarcodeRecognizer(TimeProvider clock, BarcodeSessionRegist
             ? captured : clock.GetTimestamp();
         var batch = new ScanBatch();
         List<ScanRejection>? rejected = null;
-        var frame = sessions.GetOrCreate(key, timestamp, observeRejections, ref rejected);
+        var frame = sessions.GetOrCreate(key, timestamp, observeRejections, ref batch, ref rejected);
         batch.AddRejections(rejected);
         rejected?.Clear();
         if (frame is null) return batch;
@@ -61,6 +61,7 @@ internal sealed class BarcodeRecognizer(TimeProvider clock, BarcodeSessionRegist
                     stack.Push((replay[i].Value, replay[i].Time, false, true));
                 continue;
             }
+            frame.ExpireCandidates(clock, timestamp, observeRejections, ref batch);
             BarcodeScanResult? completed = null;
             var length = -1;
             var fixedFrame = false;
@@ -68,8 +69,6 @@ internal sealed class BarcodeRecognizer(TimeProvider clock, BarcodeSessionRegist
             {
                 var profile = state.Profile;
                 if (frame.Pending is not null && !state.Extending) continue;
-                if (state.ResetIfExpired(clock, timestamp) && observeRejections)
-                    batch.Add(new ScanRejection(profile.Name, ScanRejectionReason.Timeout, key.WindowId));
                 var logical = !step.Replay && profile.EndDelimiter is null && profile.TerminatorKeys.Contains(key.Key);
                 if (logical && !step.Logical) continue;
                 if (!logical && !state.Feed(character, key.Device, timestamp)) continue;
@@ -86,7 +85,23 @@ internal sealed class BarcodeRecognizer(TimeProvider clock, BarcodeSessionRegist
                 }
                 state.Reset();
             }
+            // A complete but invalid extension can fall back to a shorter result.
+            // Only replay when no still longer candidate owns this boundary.
+            var boundary = frame.Pending;
+            bool retry = length >= 0 && completed is null && character.HasValue &&
+                boundary?.Outcome?.Scan is not null &&
+                frame.States[0].Profile.InvalidExtension == Configuration.InvalidExtensionPolicy.Replay;
             arbitration.Decide(frame, completed, rejected, length, fixedFrame, timestamp, singleOutcome, ref batch);
+            if (retry && frame.Pending is { } further)
+                further.InheritSuffix(boundary!, character!.Value, timestamp);
+            else if (retry)
+            {
+                stack ??= new();
+                stack.Push((character, timestamp, false, step.Replay));
+                if (boundary!.Lookahead is { } suffix)
+                    for (int i = suffix.Count - 1; i >= 0; i--)
+                        stack.Push((suffix[i].Value, suffix[i].Time, false, true));
+            }
             rejected?.Clear();
             if (step.Replay) batch.RestoreConsumption(consumed);
         }

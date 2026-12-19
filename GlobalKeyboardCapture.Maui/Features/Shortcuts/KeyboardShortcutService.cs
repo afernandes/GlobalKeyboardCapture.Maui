@@ -4,9 +4,56 @@ using GlobalKeyboardCapture.Maui.Core.Models;
 namespace GlobalKeyboardCapture.Maui.Core.Services;
 
 /// <summary>Maintains validated shortcut profiles independently of application persistence.</summary>
-public sealed class KeyboardShortcutService : IKeyboardShortcutService, IKeyboardShortcutProfiles
+public sealed class KeyboardShortcutService : IKeyboardShortcutService, IKeyboardShortcutProfiles, IKeyboardProfileImport
 {
     private readonly object _gate = new();
+    private readonly object _identity = new();
+    private long _revision;
+
+    private static ShortcutProfileResult Invalid(string issue) =>
+        new(false, new Dictionary<string, string> { [""] = issue });
+
+    /// <inheritdoc/>
+    public ShortcutImportPreview PreviewImport(string? json)
+    {
+        if (!KeyboardShortcutJson.TryDeserialize(json, out var parsed))
+            return new(_identity, Interlocked.Read(ref _revision), null, [], Invalid("Invalid JSON or unsupported schema."));
+
+        var profile = parsed with
+        {
+            Shortcuts = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(
+                new Dictionary<string, string>(parsed.Shortcuts, StringComparer.Ordinal))
+        };
+        var validation = Validate(profile);
+        var changes = new List<ShortcutImportChange>();
+        lock (_gate)
+        {
+            foreach (var (id, fallback) in _defaults)
+            {
+                bool supplied = profile.Shortcuts.TryGetValue(id, out var raw);
+                var valid = KeyGesture.TryParse(supplied ? raw : fallback.ToString(), out var next);
+                var kind = !valid ? ShortcutChangeKind.InvalidGesture :
+                    validation.Issues.ContainsKey(id) ? ShortcutChangeKind.Conflict :
+                    _current[id] == next ? ShortcutChangeKind.Unchanged :
+                    supplied ? ShortcutChangeKind.Changed : ShortcutChangeKind.RestoredDefault;
+                changes.Add(new(id, _current[id].ToString(), valid ? next.ToString() : raw, kind));
+            }
+            foreach (var (id, raw) in profile.Shortcuts)
+                if (!_defaults.ContainsKey(id))
+                    changes.Add(new(id, null, raw, ShortcutChangeKind.UnknownCommand));
+            return new(_identity, _revision, profile, changes.AsReadOnly(), validation);
+        }
+    }
+
+    /// <inheritdoc/>
+    public ShortcutProfileResult TryApply(ShortcutImportPreview preview)
+    {
+        ArgumentNullException.ThrowIfNull(preview);
+        if (preview.Owner != _identity) return Invalid("Preview belongs to a different service.");
+        if (!preview.Validation.Success || preview.Profile is null) return preview.Validation;
+        return Apply(preview.Profile.Shortcuts, true, true, preview.Revision);
+    }
+
     private readonly Dictionary<string, KeyGesture> _defaults = new(StringComparer.Ordinal);
     private Dictionary<string, KeyGesture> _current;
 
@@ -74,7 +121,7 @@ public sealed class KeyboardShortcutService : IKeyboardShortcutService, IKeyboar
         return Apply(profile.Shortcuts, true, commit);
     }
 
-    private ShortcutProfileResult Apply(IReadOnlyDictionary<string, string> mappings, bool replace, bool commit)
+    private ShortcutProfileResult Apply(IReadOnlyDictionary<string, string> mappings, bool replace, bool commit, long? expected = null)
     {
         var issues = new Dictionary<string, string>(StringComparer.Ordinal);
         var changes = new Dictionary<string, KeyGesture>(StringComparer.Ordinal);
@@ -87,6 +134,8 @@ public sealed class KeyboardShortcutService : IKeyboardShortcutService, IKeyboar
         HashSet<string> changed;
         lock (_gate)
         {
+            if (expected.HasValue && expected.Value != _revision)
+                return Invalid("Bindings changed. Preview again before importing.");
             var next = new Dictionary<string, KeyGesture>(replace ? _defaults : _current, StringComparer.Ordinal);
             foreach (var (id, gesture) in changes) next[id] = gesture;
             var assigned = new Dictionary<KeyGesture, string>();
@@ -101,6 +150,7 @@ public sealed class KeyboardShortcutService : IKeyboardShortcutService, IKeyboar
             }
             if (issues.Count != 0 || !commit) return new(issues.Count == 0, issues);
             changed = next.Keys.Where(id => next[id] != _current[id]).ToHashSet(StringComparer.Ordinal);
+            if (changed.Count > 0) Interlocked.Increment(ref _revision);
             _current = next;
         }
         if (changed.Count > 0) Notify(new ShortcutChanges(changed));

@@ -16,14 +16,16 @@ internal sealed class BarcodeReadSession : IDisposable
     private readonly KeyboardDeviceFilter _filter;
     private readonly IKeyboardDeviceService? _devices;
     private readonly Channel<BarcodeReadResult> _channel;
+    private readonly ReaderScanHistory? _history;
     private readonly bool _single;
     private IDisposable? _registration;
     private CancellationTokenRegistration _window;
     private int _terminal = -1;
 
     internal BarcodeReadSession(ProfileSnapshot[] profiles, int capacity, bool single,
-        IKeyboardCaptureScope? scope, KeyboardDeviceFilter filter, IKeyboardDeviceService? devices)
+        IKeyboardCaptureScope? scope, KeyboardDeviceFilter filter, IKeyboardDeviceService? devices, ReaderScanHistory? history = null)
     {
+        _history = history;
         _scope = scope;
         _filter = filter;
         _selection = new ScannerSelection(filter, scope, profiles);
@@ -36,7 +38,7 @@ internal sealed class BarcodeReadSession : IDisposable
             AllowSynchronousContinuations = false,
             FullMode = BoundedChannelFullMode.Wait
         });
-        _handler = new BarcodeHandler(profiles, null, singleOutcome: true);
+        _handler = new BarcodeHandler(profiles, null, singleOutcome: true, history);
         _handler.ScanCompleted += (_, scan) => Offer(new BarcodeReadResult(BarcodeReadStatus.Success, scan));
         _handler.ScanRejected += (_, rejection) =>
         {
@@ -90,6 +92,7 @@ internal sealed class BarcodeReadSession : IDisposable
 
     private void Disconnected(object? sender, KeyboardDeviceInfo device)
     {
+        _history?.Disconnect(device);
         if (!_selection.IsLastDevice(device, _devices!.Devices)) return;
         End(BarcodeReadStatus.DeviceDisconnected);
     }

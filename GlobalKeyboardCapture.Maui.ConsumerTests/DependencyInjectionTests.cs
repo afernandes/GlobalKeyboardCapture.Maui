@@ -32,6 +32,8 @@ public sealed class DependencyInjectionTests
         Assert.Same(pipeline, provider.GetRequiredService<IKeyboardHealth>());
         Assert.Same(pipeline, provider.GetRequiredService<IKeyboardHealthDetails>());
         Assert.Same(pipeline, provider.GetRequiredService<IKeyboardRouting>());
+        Assert.Same(pipeline, provider.GetRequiredService<IKeyboardConflictQueries>());
+        Assert.Same(provider.GetRequiredService<IKeyboardShortcutProfiles>(), provider.GetRequiredService<IKeyboardProfileImport>());
         Assert.Same(provider.GetRequiredService<IKeyboardShortcutService>(), provider.GetRequiredService<IKeyboardShortcutProfiles>());
         Assert.Same(pipeline, provider.GetRequiredService<KeyHandlerService>());
         Assert.False(state.CaptureState.IsCapturing);

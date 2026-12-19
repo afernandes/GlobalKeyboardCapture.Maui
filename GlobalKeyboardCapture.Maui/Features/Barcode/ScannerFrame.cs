@@ -1,4 +1,5 @@
-﻿using GlobalKeyboardCapture.Maui.Core.Models;
+﻿using GlobalKeyboardCapture.Maui.Core.Execution;
+using GlobalKeyboardCapture.Maui.Core.Models;
 
 namespace GlobalKeyboardCapture.Maui.Handlers;
 
@@ -19,6 +20,20 @@ internal sealed class ScannerFrame(ScannerState[] states, KeyboardSourceId origi
     {
         Pending?.Timer?.Dispose();
         Pending = next;
+    }
+
+    internal void ExpireCandidates(TimeProvider clock, long timestamp, bool observed, ref ScanBatch batch)
+    {
+        List<ScanRejection>? expired = null;
+        var surviving = false;
+        foreach (var state in States)
+        {
+            if (state.ResetIfExpired(clock, timestamp))
+                BarcodeValidator.Reject(observed, ref expired, state.Profile.Name, ScanRejectionReason.Timeout, Origin.Window);
+            else
+                surviving |= state.Active;
+        }
+        batch.AddRejections(expired, surviving, States[0].Profile.Policy != Configuration.ScannerMatchPolicy.Independent);
     }
 
     internal void Reset()

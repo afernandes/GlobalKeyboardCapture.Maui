@@ -34,19 +34,18 @@ public sealed class DashboardViewModel : BindableObject
     public System.Windows.Input.ICommand ClearLogCommand { get; }
 
     public CaptureSetupViewModel Setup { get; }
-    private readonly IKeyboardHealthDetails _health;
     private readonly IKeyboardRouting _routing;
-    private readonly IKeyboardBindingCatalog _catalog;
     public ObservableCollection<string> Diagnostics => _diagnostics;
+    public CaptureHealthViewModel Monitor { get; }
+    public ScannerSimulatorViewModel Simulator { get; } = new();
     public Command InspectCommand { get; }
     public Command ExportCommand { get; }
     public Command CancelSequenceCommand { get; }
     public Command CounterCommand { get; }
     public DashboardViewModel(
         CaptureSetupViewModel setup,
-        IKeyboardHealthDetails health,
+        CaptureHealthViewModel monitor,
         IKeyboardRouting routing,
-        IKeyboardBindingCatalog catalog,
         IKeyHandlerService keyHandlerService,
         IGlobalHotkeyService globalHotkeyService,
         IKeyboardDeviceService devices,
@@ -55,9 +54,12 @@ public sealed class DashboardViewModel : BindableObject
         ClearLogCommand = new Command(() => _diagnostics.Clear());
         Setup = setup;
         _routing = routing;
-        _health = health;
-        _catalog = catalog;
-        InspectCommand = new Command(UpdatePipelineStatus);
+        Monitor = monitor;
+        InspectCommand = new Command(() =>
+        {
+            UpdatePipelineStatus();
+            Monitor.Inspect();
+        });
         ExportCommand = new Command(async () => await ExportAsync());
         CancelSequenceCommand = new Command(CancelSequence);
         CounterCommand = new Command(CountClick);
@@ -105,6 +107,7 @@ public sealed class DashboardViewModel : BindableObject
         Setup.Refresh();
 
         RegisterGestures();
+        Monitor.Inspect();
         TryRegisterGlobalHotkey();
         ScopeEnabled = true;
         UpdatePipelineStatus();
@@ -271,18 +274,6 @@ public sealed class DashboardViewModel : BindableObject
 
 
 
-    private void Inspect()
-    {
-        DevicesLabel = !_devices.IsSupported ? "Keyboard inventory unavailable on this platform"
-            : "Devices · " + string.Join(", ", _devices.Devices.Select(d => $"#{d.Id} {(d.IsExternal ? "external" : "internal")}"));
-        var service = _catalog;
-        BindingsLabel = "Active shortcuts · " + string.Join(", ", service.GetRegisteredBindings()
-            .Select(binding => binding.Location is null ? binding.Gesture.ToString() : $"{binding.Gesture} ({binding.Location})"));
-        var conflicts = service.AnalyzeConflicts();
-        ConflictsLabel = conflicts.Count == 0 ? "No overlapping shortcuts"
-            : "Potential conflicts · " + string.Join(", ", conflicts.Select(c => c.First.Gesture));
-    }
-
     private async Task ExportAsync()
     {
         try
@@ -343,7 +334,7 @@ public sealed class DashboardViewModel : BindableObject
 
     private void OnSequenceProgressChanged(object? sender, EventArgs e)
     {
-        var progress = _sequenceHandler.GetProgressSnapshot();
+        var progress = _sequenceHandler.GetProgress();
         MainThread.BeginInvokeOnMainThread(() =>
         {
             SequenceStatusLabel = progress.Count == 0
@@ -351,7 +342,7 @@ public sealed class DashboardViewModel : BindableObject
                 : string.Join(
                     " · ",
                     progress.Select(item =>
-                        $"{item.Sequence}: {item.MatchedGestureCount}/{item.GestureCount}"));
+                        $"#{item.DeviceId} {item.Progress.Sequence}: {item.Progress.MatchedGestureCount}/{item.Progress.GestureCount}"));
         });
     }
 
@@ -413,14 +404,7 @@ public sealed class DashboardViewModel : BindableObject
 
     private void UpdatePipelineStatus()
     {
-        Inspect();
-        var details = _health.GetDetailedSnapshot();
-        var health = details.Summary;
-        CaptureStateLabel = health.IsSuspended ? "Suspended" : health.IsCapturing ? "Active" : "Waiting for window";
-        Health = $"Scopes {health.ActiveScopeCount} · Pending {health.PendingAsyncActions} · Dropped {health.DroppedEvents} · Scans {health.CompletedScans} · Rejected {health.RejectedScans} · Capacity per queue {details.QueueCapacity}";
-        var causes = details.Rejections.Where(pair => pair.Value > 0).Select(pair => $"{pair.Key} {pair.Value}")
-            .Concat(details.Interruptions.Where(pair => pair.Value > 0).Select(pair => $"{pair.Key} {pair.Value}"));
-        HealthReasons = string.Join(" · ", causes);
+        CaptureStateLabel = Monitor.Refresh();
         PipelineStateLabel =
             (_devices.IsSupported ? $"keyboards={_devices.Devices.Count}, " : string.Empty) +
             $"views={_keyHandlerService.PlatformViewCount}, handlers={_keyHandlerService.HandlerCount}, " +
@@ -428,14 +412,9 @@ public sealed class DashboardViewModel : BindableObject
     }
 
     public bool CounterEnabled { get; private set { field = value; OnPropertyChanged(); } } = true;
-    public string BindingsLabel { get; private set { field = value; OnPropertyChanged(); } } = "";
     public string CaptureStateLabel { get; private set { field = value; OnPropertyChanged(); } } = "";
-    public string ConflictsLabel { get; private set { field = value; OnPropertyChanged(); } } = "";
     public string CounterButton { get; private set { field = value; OnPropertyChanged(); } } = "Test button";
-    public string DevicesLabel { get; private set { field = value; OnPropertyChanged(); } } = "";
     public string GlobalHotkeyStatusLabel { get; private set { field = value; OnPropertyChanged(); } } = "";
-    public string HealthReasons { get; private set { field = value; OnPropertyChanged(); } } = "";
-    public string Health { get; private set { field = value; OnPropertyChanged(); } } = "";
     public string KeyMetadataLabel { get; private set { field = value; OnPropertyChanged(); } } = "Native metadata will appear here.";
     public string KeyPressedLabel { get; private set { field = value; OnPropertyChanged(); } } = "Press a physical keyboard key…";
     public string LatencyLabel { get; private set { field = value; OnPropertyChanged(); } } = "Waiting for keyboard input";

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace GlobalKeyboardCapture.Maui.Core.Services;
 
 /// <inheritdoc cref="IKeyHandlerService"/>
-public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStateProvider, IKeyboardBindingCatalog, IKeyboardRouting, IKeyboardHealth, IKeyboardHealthDetails, IDisposable, IAsyncDisposable
+public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStateProvider, IKeyboardBindingCatalog, IKeyboardRouting, IKeyboardConflictQueries, IKeyboardHealth, IKeyboardHealthDetails, IDisposable, IAsyncDisposable
 {
     private readonly RegistrationCoordinator _registrations;
 
@@ -44,6 +44,8 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
     private readonly AsyncHandlerCoordinator _workers = new();
     internal TemporaryCaptureCoordinator TemporaryCaptures { get; } = new();
     private IKeyboardDeviceService? _devices;
+
+    internal IKeyboardDeviceService? DeviceRegistry => _devices;
 
     internal KeyboardDeviceInfo? ConnectedDevice(int id) => _devices?.Devices.FirstOrDefault(d => d.Id == id);
 
@@ -84,66 +86,33 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         }
     }
 
-    /// <summary>Gets a detached snapshot of active bindings exposed by registered providers.</summary>
-    public IReadOnlyList<KeyBinding> GetRegisteredBindings()
-    {
-        HandlerRegistration[] registrations;
-        lock (_lockObject) registrations = _registry.Snapshot;
-        var bindings = new List<KeyBinding>();
-        foreach (var entry in registrations)
-            if (entry.Active && entry.Scope is not { IsEnabled: false } && entry.Handler is IKeyBindingProvider provider)
-                bindings.AddRange(provider.RegisteredBindings);
-        return bindings;
-    }
+    private readonly KeyboardCatalogQueries _queries;
 
-    /// <summary>Reports potential overlaps across active command handlers. Device-filter intersection is not inferred.</summary>
-    public IReadOnlyList<KeyboardBindingConflict> GetBindingConflicts()
-    {
-        HandlerRegistration[] registrations;
-        lock (_lockObject) registrations = _registry.Snapshot;
-        return KeyboardBindingInspector.Inspect(registrations);
-    }
+    /// <inheritdoc/>
+    public IReadOnlyList<KeyBinding> GetRegisteredBindings() => _queries.GetRegisteredBindings();
+
+    /// <inheritdoc/>
+    public IReadOnlyList<KeyboardBindingConflict> GetBindingConflicts() => _queries.GetBindingConflicts();
 
     /// <inheritdoc/>
     public IReadOnlyList<KeyboardBindingCandidate> FindBindings(KeyBinding binding, KeyboardDeviceFilter? filter = null)
-    {
-        HandlerRegistration[] registrations;
-        lock (_lockObject) registrations = _registry.Snapshot;
-        return KeyboardBindingIndex.Get(registrations).Find(binding, filter);
-    }
+        => _queries.FindBindings(binding, filter);
 
     /// <inheritdoc/>
     public IReadOnlyList<KeyboardRouteDecision> Explain(KeyBinding binding, KeyEventArgs origin)
-    {
-        ArgumentNullException.ThrowIfNull(origin);
-        HandlerRegistration[] entries;
-        CaptureScope[] scopes;
-        KeyboardRouteReason? excluded;
-        lock (_lockObject)
-        {
-            entries = _registry.Snapshot;
-            scopes = _router.Snapshot;
-            excluded = !IsCapturing ? KeyboardRouteReason.Inactive :
-                _options.ExcludesFocus(origin) ? KeyboardRouteReason.FocusExcluded :
-                (origin.IsRepeat && !_options.AllowKeyRepeat || origin.EventType == KeyboardEventType.KeyUp && !_options.CaptureKeyUp)
-                    ? KeyboardRouteReason.EventExcluded : null;
-        }
-        return KeyboardBindingInspector.Explain(entries, KeyboardRoutingPlan.Select(scopes, origin), binding, origin, excluded);
-    }
+        => _queries.Explain(binding, origin);
 
     /// <inheritdoc/>
     public IReadOnlyList<KeyboardBindingConflict> AnalyzeConflicts(KeyEventArgs? origin = null)
-    {
-        HandlerRegistration[] registrations;
-        CaptureScope[] routes;
-        lock (_lockObject)
-        {
-            registrations = _registry.Snapshot;
-            routes = _router.Snapshot;
-        }
-        return KeyboardBindingInspector.Inspect(registrations, true, _options.StopOnHandled, origin,
-            origin is null ? default : KeyboardRoutingPlan.Select(routes, origin));
-    }
+        => _queries.AnalyzeConflicts(origin);
+
+    /// <inheritdoc/>
+    public KeyboardConflictPage FindConflicts(KeyboardConflictQuery query, KeyEventArgs? origin = null)
+        => _queries.FindConflicts(query, origin);
+
+    /// <inheritdoc/>
+    public IReadOnlyDictionary<KeyboardConflictKind, long> GetConflictSummary(KeyEventArgs? origin = null)
+        => FindConflicts(new() { MaxResults = 0 }, origin).Counts;
 
     /// <inheritdoc/>
     public bool IsInitialized
@@ -235,6 +204,7 @@ public sealed class KeyHandlerService : IKeyHandlerService, IKeyboardCaptureStat
         _registrations = new(this, _registry, _health, _options, _logger, _workers, _interruptions, ExecuteIfActive);
         _pipeline = new KeyboardEventPipeline(_options, _logger, TryEnqueue, ReportIgnoredEvent);
         _platformViews = new CaptureLifecycle(_platformHandler, _logger);
+        _queries = new(_lockObject, _registry, _router, _options, _platformViews, () => IsCapturing);
         _platformHandler.ConfigureHandler(HandleKeyPress);
         if (_options.EnableDiagnostics)
             _platformHandler.ConfigureDiagnostics(_diagnostics.Report);

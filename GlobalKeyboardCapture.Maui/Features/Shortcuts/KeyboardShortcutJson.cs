@@ -28,7 +28,7 @@ public static class KeyboardShortcutJson
             foreach (var (id, value) in profile.Shortcuts.OrderBy(pair => pair.Key, StringComparer.Ordinal))
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(id);
-                ArgumentException.ThrowIfNullOrWhiteSpace(value);
+                ArgumentException.ThrowIfNullOrEmpty(value);
                 writer.WriteString(id, value);
             }
             writer.WriteEndObject();
@@ -63,7 +63,7 @@ public static class KeyboardShortcutJson
                         foreach (var item in field.Value.EnumerateObject())
                         {
                             var value = item.Value.GetString();
-                            if (string.IsNullOrWhiteSpace(item.Name) || string.IsNullOrWhiteSpace(value) ||
+                            if (string.IsNullOrWhiteSpace(item.Name) || string.IsNullOrEmpty(value) ||
                                 !mappings.TryAdd(item.Name, value)) return false;
                         }
                         break;

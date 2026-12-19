@@ -17,8 +17,9 @@ internal sealed class PageShortcut(HotkeyHandler handler, IDisposable registrati
     internal bool HasTarget(ICommand command, object? parameter) =>
         ReferenceEquals(_command, command) && ReferenceEquals(_parameter, parameter);
 
-    internal void Update(KeyGesture gesture, ICommand command, object? parameter)
+    internal void Update(KeyGesture gesture, ICommand command, object? parameter, string? shortcutId)
     {
+        handler.ShortcutId = shortcutId;
         if (gesture == _gesture && HasTarget(command, parameter)) return;
         var next = handler.RegisterCommand(gesture.ToString(), command, parameter);
         _binding?.Dispose();

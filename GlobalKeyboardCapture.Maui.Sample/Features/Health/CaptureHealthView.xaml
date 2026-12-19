@@ -7,13 +7,13 @@
     <Border Padding="16" StrokeShape="RoundRectangle 12">
         <VerticalStackLayout Spacing="10">
             <Label Text="Capture health" FontSize="20" FontAttributes="Bold" />
-            <Label Text="{Binding Health}" />
-            <Label Text="{Binding HealthReasons}" />
+            <Label Text="{Binding Monitor.Health}" />
+            <Label Text="{Binding Monitor.HealthReasons}" />
             <Label Text="Dispatch to UI" FontAttributes="Bold" />
             <Label Text="{Binding LatencyLabel}" />
-            <Label Text="{Binding DevicesLabel}" LineBreakMode="WordWrap" />
-            <Label Text="{Binding BindingsLabel}" LineBreakMode="WordWrap" />
-            <Label Text="{Binding ConflictsLabel}" LineBreakMode="WordWrap" />
+            <Label Text="{Binding Monitor.DevicesLabel}" LineBreakMode="WordWrap" />
+            <Label Text="{Binding Monitor.BindingsLabel}" LineBreakMode="WordWrap" />
+            <Label Text="{Binding Monitor.ConflictsLabel}" LineBreakMode="WordWrap" />
             <Button Text="Inspect active shortcuts" Command="{Binding InspectCommand}" />
             <Button Text="Copy anonymous counters as JSON" Command="{Binding ExportCommand}" />
         </VerticalStackLayout>

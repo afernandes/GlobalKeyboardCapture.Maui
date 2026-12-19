@@ -27,6 +27,8 @@ internal sealed record ProfileSnapshot(
 {
     internal BarcodeContentPipeline? Content { get; init; }
     internal DuplicateScanPolicy Duplicates { get; init; }
+    internal DuplicateHistoryLifetime HistoryLifetime { get; init; }
+    internal InvalidExtensionPolicy InvalidExtension { get; init; }
     internal TimeSpan RepeatWindow { get; init; }
     private readonly int[] _failure = BuildFailure(EndDelimiter);
     internal ReadOnlySpan<int> Failure => _failure;
@@ -92,6 +94,8 @@ internal sealed record ProfileSnapshot(
     {
         ArgumentNullException.ThrowIfNull(options);
         if (!Enum.IsDefined(options.ScannerMatchPolicy)) throw new ArgumentOutOfRangeException(nameof(options.ScannerMatchPolicy));
+        if (!Enum.IsDefined(options.DuplicateHistoryLifetime) || !Enum.IsDefined(options.InvalidExtensionPolicy))
+            throw new ArgumentOutOfRangeException(nameof(options));
         if (!Enum.IsDefined(options.DuplicateScanPolicy) || options.DuplicateScanWindow <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(options));
         if (options.BarcodeProfiles.Count == 0)
@@ -114,7 +118,9 @@ internal sealed record ProfileSnapshot(
                     true,
                     true,
                     null,
-                    null) { Duplicates = options.DuplicateScanPolicy, RepeatWindow = options.DuplicateScanWindow }
+                    null) { HistoryLifetime = options.DuplicateHistoryLifetime,
+                InvalidExtension = options.InvalidExtensionPolicy,
+                Duplicates = options.DuplicateScanPolicy, RepeatWindow = options.DuplicateScanWindow }
             ];
         }
 
@@ -126,6 +132,8 @@ internal sealed record ProfileSnapshot(
             profiles[i] = Create(profile) with
             {
                 Policy = options.ScannerMatchPolicy,
+                HistoryLifetime = options.DuplicateHistoryLifetime,
+                InvalidExtension = options.InvalidExtensionPolicy,
                 Duplicates = options.DuplicateScanPolicy,
                 RepeatWindow = options.DuplicateScanWindow
             };

@@ -4,6 +4,8 @@
   href: getting-started.md
 - name: Captura por tela, comandos e protocolos
   href: capture-workflows.md
+- name: Captura e diagnóstico (2.6.0)
+  href: capture-26.md
 - name: Scanner e roteamento (2.5.0)
   href: capture-25.md
 - name: Perfis, calibração e diagnóstico (2.4.0)

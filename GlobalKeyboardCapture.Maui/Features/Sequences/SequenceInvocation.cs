@@ -3,13 +3,16 @@ using GlobalKeyboardCapture.Maui.Core.Services;
 
 namespace GlobalKeyboardCapture.Maui.Handlers;
 
-internal sealed class SequenceInvocation(KeyboardInputOrigin origin, int remaining)
+internal sealed class SequenceInvocation(SequenceRegistration item, KeyboardInputOrigin origin, CancellationToken lifetime)
 {
-    internal int Remaining = remaining;
+    internal SequenceRegistration Registration { get; } = item;
+    internal CancellationToken Lifetime { get; } = lifetime;
+    internal KeyboardInputOrigin Origin { get; } = origin;
+
     internal bool Matches(Func<KeyEventArgs, bool> matches)
     {
         var key = new KeyEventArgs();
-        origin.Restore(key);
+        Origin.Restore(key);
         return matches(key);
     }
 }

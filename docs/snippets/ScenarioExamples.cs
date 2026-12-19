@@ -9,6 +9,20 @@ namespace GlobalKeyboardCapture.Maui.Docs;
 
 internal static class ScenarioExamples
 {
+    #region capture26
+    public static void ConfigureRepeats(KeyHandlerOptions options)
+    {
+        options.ScannerMatchPolicy = ScannerMatchPolicy.LongestMatch;
+        options.InvalidExtensionPolicy = InvalidExtensionPolicy.Replay;
+        options.DuplicateScanPolicy = DuplicateScanPolicy.Report;
+        options.DuplicateHistoryLifetime = DuplicateHistoryLifetime.Reader;
+        options.DuplicateScanWindow = TimeSpan.FromMilliseconds(100);
+    }
+
+    public static KeyboardConflictPage Inspect(IKeyboardConflictQueries queries, int offset) =>
+        queries.FindConflicts(new KeyboardConflictQuery { MaxResults = 20, Offset = offset });
+    #endregion
+
     #region scanner25
     public static void ConfigureScanner(KeyHandlerOptions options)
     {

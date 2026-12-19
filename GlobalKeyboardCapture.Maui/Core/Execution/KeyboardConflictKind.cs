@@ -14,5 +14,9 @@ public enum KeyboardConflictKind
     /// <summary>Runtime routing depends on the active scope.</summary>
     ContextDependent,
     /// <summary>Source filters exclude concurrent activation.</summary>
-    Disjoint
+    Disjoint,
+    /// <summary>Two sequences begin alike but neither is a prefix of the other.</summary>
+    SharedPrefix,
+    /// <summary>Two sequences have the same complete gesture path.</summary>
+    IdenticalSequence
 }

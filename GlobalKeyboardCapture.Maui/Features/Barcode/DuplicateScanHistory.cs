@@ -11,15 +11,26 @@ internal sealed class DuplicateScanHistory(TimeProvider clock, DuplicateScanPoli
 
     internal bool Recent(long now)
     {
-        foreach (var item in _last.Values)
-            if (clock.GetElapsedTime(item.Time, now) < window) return true;
+        lock (_last)
+            foreach (var item in _last.Values)
+                if (clock.GetElapsedTime(item.Time, now) < window) return true;
         return false;
+    }
+
+    internal void Clear()
+    {
+        lock (_last) _last.Clear();
     }
 
     internal void Emit(BarcodeScanResult scan, long timestamp, ref ScanBatch batch, bool consume)
     {
-        var found = _last.TryGetValue(scan.ProfileName, out var previous);
-        _last[scan.ProfileName] = (scan.Value, timestamp);
+        (string Value, long Time) previous;
+        bool found;
+        lock (_last)
+        {
+            found = _last.TryGetValue(scan.ProfileName, out previous);
+            _last[scan.ProfileName] = (scan.Value, timestamp);
+        }
         var elapsed = clock.GetElapsedTime(previous.Time, timestamp);
         if (!found || previous.Value != scan.Value || elapsed < TimeSpan.Zero || elapsed >= window)
         {

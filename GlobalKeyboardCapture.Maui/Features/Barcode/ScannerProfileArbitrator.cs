@@ -47,7 +47,7 @@ internal sealed class ScannerProfileArbitrator(ScannerMatchPolicy policy, TimePr
     {
         if (frame.Pending?.Outcome is { } outcome)
         {
-            if (outcome.Scan is { } scan) frame.Emit(scan, frame.Pending.Timestamp, ref batch, false);
+            if (outcome.Scan is { } scan) frame.Emit(scan, frame.Pending.BoundaryTimestamp, ref batch, false);
             else if (outcome.Rejection is { } rejection) batch.Add(rejection);
         }
         foreach (var state in frame.States)
@@ -58,6 +58,7 @@ internal sealed class ScannerProfileArbitrator(ScannerMatchPolicy policy, TimePr
     internal void Decide(ScannerFrame frame, BarcodeScanResult? scan, List<ScanRejection>? rejected,
         int length, bool fixedFrame, long timestamp, bool singleOutcome, ref ScanBatch batch)
     {
+        var inputTimestamp = timestamp;
         var pending = frame.Pending;
         if (length < 0) return;
         if (pending is not null)
@@ -68,7 +69,11 @@ internal sealed class ScannerProfileArbitrator(ScannerMatchPolicy policy, TimePr
                 frame.Reset();
                 return;
             }
-            if (scan is null && pending.Outcome.Value.Scan is { } shorter) scan = shorter;
+            if (scan is null && pending.Outcome.Value.Scan is { } shorter)
+            {
+                scan = shorter;
+                timestamp = pending.BoundaryTimestamp;
+            }
         }
 
         if (!Independent && frame.States.Length > 1)
@@ -91,6 +96,7 @@ internal sealed class ScannerProfileArbitrator(ScannerMatchPolicy policy, TimePr
             {
                 var trailing = scan is not null && policy != ScannerMatchPolicy.LongestMatch;
                 Defer(frame, trailing ? null : new ScanOutcome(scan, rejected?.FirstOrDefault()), timestamp, delay);
+                frame.Pending!.UpdateLastInput(inputTimestamp);
                 if (!trailing)
                 {
                     if (scan is not null) batch.Reserve();
@@ -99,7 +105,7 @@ internal sealed class ScannerProfileArbitrator(ScannerMatchPolicy policy, TimePr
             }
         }
         if (scan is not null && !Independent) frame.Emit(scan, timestamp, ref batch);
-        if (!singleOutcome) batch.AddRejections(rejected);
+        if (!singleOutcome) batch.AddRejections(rejected, scan is not null, !Independent);
         else if (scan is null && rejected is { Count: > 0 }) batch.Add(rejected[0]);
     }
 }

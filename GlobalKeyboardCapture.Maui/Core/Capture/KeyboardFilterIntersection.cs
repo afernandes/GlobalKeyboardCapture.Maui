@@ -8,15 +8,18 @@ internal static class KeyboardFilterIntersection
     {
         result = a ?? b ?? new();
         if (a is null || b is null) return true;
-        if (Different(a.DeviceId, b.DeviceId) || Different(a.Platform, b.Platform) ||
-            Different(a.IsExternal, b.IsExternal) || Different(a.IsVirtual, b.IsVirtual) ||
-            Different(a.WindowId, b.WindowId) || a.Descriptor is not null && b.Descriptor is not null &&
-            !StringComparer.OrdinalIgnoreCase.Equals(a.Descriptor, b.Descriptor)) return false;
+        if (!Compatible(a, b)) return false;
         result = new(a.DeviceId ?? b.DeviceId, a.IsVirtual ?? b.IsVirtual, a.IsExternal ?? b.IsExternal,
             a.Descriptor ?? b.Descriptor, a.Platform ?? b.Platform)
         { WindowId = a.WindowId ?? b.WindowId };
         return true;
     }
+
+    internal static bool Compatible(KeyboardDeviceFilter a, KeyboardDeviceFilter b) =>
+        !(Different(a.DeviceId, b.DeviceId) || Different(a.Platform, b.Platform) ||
+            Different(a.IsExternal, b.IsExternal) || Different(a.IsVirtual, b.IsVirtual) ||
+            Different(a.WindowId, b.WindowId) || a.Descriptor is not null && b.Descriptor is not null &&
+            !StringComparer.OrdinalIgnoreCase.Equals(a.Descriptor, b.Descriptor));
 
     internal static bool TryResolve(HandlerRegistration registration, out KeyboardDeviceFilter filter)
     {

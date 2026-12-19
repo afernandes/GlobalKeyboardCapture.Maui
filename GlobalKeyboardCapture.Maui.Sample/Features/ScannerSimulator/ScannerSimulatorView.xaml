@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:GlobalKeyboardCapture.Maui.Sample"
+             x:Class="GlobalKeyboardCapture.Maui.Sample.ScannerSimulatorView"
+             x:DataType="local:ScannerSimulatorViewModel">
+    <Border Padding="16" StrokeShape="RoundRectangle 12">
+        <VerticalStackLayout Spacing="8">
+            <Label Text="Scanner simulator" FontSize="20" FontAttributes="Bold" SemanticProperties.HeadingLevel="Level2" />
+            <Label Text="Send two synthetic GTINs ending in ! with a 250 ms duplicate window." />
+            <Entry Text="{Binding Code}" MaxLength="32" SemanticProperties.Description="Synthetic GTIN" />
+            <Picker Title="Duplicate policy" ItemsSource="{Binding Policies}" SelectedItem="{Binding Policy}" />
+            <Label Text="{Binding Delay, StringFormat='Character interval {0:F1} ms'}" />
+            <Slider Maximum="50" Value="{Binding Delay}" SemanticProperties.Description="Character interval in milliseconds" />
+            <Label Text="{Binding Pause, StringFormat='Pause between scans {0:F1} ms'}" />
+            <Slider Maximum="500" Value="{Binding Pause}" SemanticProperties.Description="Pause between scans in milliseconds" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Simulate" Command="{Binding Run}" />
+                <Button Grid.Column="1" Text="Reset" Command="{Binding Reset}" />
+            </Grid>
+            <Label Text="{Binding Result}" />
+        </VerticalStackLayout>
+    </Border>
+</ContentView>
