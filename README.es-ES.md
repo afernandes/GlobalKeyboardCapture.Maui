@@ -11,7 +11,7 @@ Captura de teclado físico en toda la aplicación para .NET MAUI, con atajos tip
 
 > Los manejadores normales reciben teclas mientras una ventana de la aplicación está activa. `IGlobalHotkeyService` es una función independiente, exclusiva de Windows, que puede activarse cuando otra aplicación tiene el foco.
 
-Guías y referencia de la API: [documentación del proyecto](https://afernandes.github.io/GlobalKeyboardCapture.Maui/). [NuGet 2.5.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.5.0) · [Notas de la versión](https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.5.0) · [Wiki en portugués](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki). La [versión en inglés](README.md) contiene ejemplos completos de las funciones avanzadas.
+Guías y referencia de la API: [documentación del proyecto](https://afernandes.github.io/GlobalKeyboardCapture.Maui/). [NuGet 2.6.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.6.0) · [Notas de la versión](https://github.com/afernandes/GlobalKeyboardCapture.Maui/releases/tag/v2.6.0) · [Wiki en portugués](https://github.com/afernandes/GlobalKeyboardCapture.Maui/wiki). La [versión en inglés](README.md) contiene ejemplos completos de las funciones avanzadas.
 
 ## Versiones y plataformas
 
@@ -38,7 +38,11 @@ Versiones mínimas de 2.x: Android 5.0 (API 21), Windows 10 compilación 17763, 
 - Atajos globales de Windows mediante `RegisterHotKey` y `WM_HOTKEY`.
 - Análisis de trimming y AOT sin conservación basada en reflexión.
 
-## Novedades de la versión 2.5.0
+## Novedades de la versión 2.6.0
+
+Prueba dos lecturas con el simulador del ejemplo. Usa `FrameRejected` para contar los rechazos finales y `GetProgress()` para consultar las secuencias activas por origen. Con `IKeyboardProfileImport` puedes revisar los cambios antes de importar un perfil. Consulta la [guía de actualización en portugués](https://github.com/afernandes/GlobalKeyboardCapture.Maui/blob/v2.6.0/docs/capture-26.md).
+
+## Funciones incorporadas en la versión 2.5.0
 
 Valida el dígito de control con `BarcodeValidation.Gtin` y usa `DuplicateScanPolicy.Report` para identificar lecturas repetidas sin descartar unidades. Las repeticiones se permiten de forma predeterminada. Para mantener secuencias independientes por teclado y ventana, selecciona `SequenceIsolationMode.PerSource`.
 
@@ -61,7 +65,7 @@ En Windows y Android, los comandos XAML se limitan a la ventana de la página de
 El paquete requiere `Microsoft.Maui.Controls` 10.0.100 o posterior en la línea MAUI 10. Si aparece NU1605 por una referencia anterior, actualiza la versión en el proyecto o en el archivo central de paquetes.
 
 ```bash
-dotnet add package GlobalKeyboardCapture.Maui --version 2.5.0
+dotnet add package GlobalKeyboardCapture.Maui --version 2.6.0
 ```
 
 Las dos llamadas son necesarias: una conecta los eventos nativos del ciclo de vida y la otra registra los servicios.
@@ -180,7 +184,7 @@ Para una operación que acepta CancellationToken y devuelve Task, use `RegisterH
 
 `KeyboardPageScope` sigue la visibilidad de la página. Use `IgnoreWhileFocused` para excluir controles concretos. En Windows y Android, `isolateWindow: true` limita el ámbito a una ventana ya conectada. Apple comparte la entrada entre ventanas.
 
-## Lectura asíncrona y comandos XAML en 2.5.0
+## Lectura asíncrona y comandos XAML en 2.6.0
 
 Configure los perfiles en `AddKeyboardHandling` e inyecte `GlobalKeyboardCapture.Maui.Handlers.BarcodeReader`. Espere a que la ventana esté conectada y cancele la operación al salir de la página.
 

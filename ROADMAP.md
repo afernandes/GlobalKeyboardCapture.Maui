@@ -1,6 +1,6 @@
 # GlobalKeyboardCapture.Maui — plano de evolução
 
-## Versão 2.6.0 em desenvolvimento
+## Versão 2.6.0 publicada
 
 [Guia de atualização](docs/capture-26.md) · [Homologação física](docs/hardware-matrix.md)
 
@@ -71,6 +71,8 @@ O [guia de migração](docs/capture-24.md) mostra as políticas e os limites. A 
 | 19–20 | Testes, benchmarks, gerador, documentação e compatibilidade | Comparar o pacote com 2.3.0 e executar a [validação de release](docs/release.md) |
 
 ## Entregas verificadas
+
+A [versão 2.6.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.6.0) inclui recuperação de leituras, progresso por origem e prévia de importação de perfis. Consulte o [PR #23](https://github.com/afernandes/GlobalKeyboardCapture.Maui/pull/23), a [CI](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/50425387567) e a [publicação](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/50427023255).
 
 A [versão 2.5.0](https://www.nuget.org/packages/GlobalKeyboardCapture.Maui/2.5.0) inclui validação de GTIN, perfis JSON e diagnóstico de rotas. Consulte o [PR #21](https://github.com/afernandes/GlobalKeyboardCapture.Maui/pull/21), a [CI](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/50403693808) e a [publicação](https://github.com/afernandes/GlobalKeyboardCapture.Maui/actions/runs/50405976182).
 
